@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>VIZUALIZE</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="screen-start">
+
+  <!-- ================= STARTING PAGE ================= -->
+  <section id="start" class="screen">
+    <!-- the same top row as the visual page: minimize / maximize / close -->
+    <div class="top-row">
+      <button class="ctl win-btn" data-win="minimize" aria-label="Minimize" style="right: 40px; top: 0"><span class="sq"></span><svg viewBox="0 0 20 20"><rect x="0" y="7" width="20" height="6"></rect></svg></button>
+      <button class="ctl win-btn" data-win="maximize-toggle" aria-label="Maximize" style="right: 20px; top: 0"><span class="sq"></span><svg viewBox="0 0 20 20"><path fill-rule="evenodd" d="M0 0H20V20H0Z M5 5V15H15V5Z"></path></svg></button>
+      <button class="ctl win-btn" data-win="quit" aria-label="Close" style="right: 0; top: 0"><span class="sq"></span><svg viewBox="0 0 20 20"><path d="M0 4L4 0L10 6L16 0L20 4L14 10L20 16L16 20L10 14L4 20L0 16L6 10Z"></path></svg></button>
+    </div>
+    <div class="cross">
+      <div></div>
+      <button class="sq-btn" data-key="start" aria-label="Start"><span class="sq"></span><span class="tip tip-up">Start</span></button>
+      <div></div>
+      <div class="picker-wrap">
+        <button class="sq-btn" data-key="listen" aria-label="Media picker" aria-expanded="false"><span class="sq"></span><span class="tip tip-left">Media picker</span></button>
+        <div id="media-panel" role="group" aria-label="Media VIZUALIZE listens to"></div>
+      </div>
+      <h1 class="logo">VIZUALIZE</h1>
+      <button class="sq-btn" data-key="edit" aria-label="Edit"><span class="sq"></span><span class="tip tip-right">Edit</span></button>
+      <div></div>
+      <button class="sq-btn" data-key="exit" aria-label="Exit"><span class="sq"></span><span class="tip tip-down">Exit</span></button>
+      <div></div>
+    </div>
+  </section>
+
+  <!-- ================= VISUAL PAGE ================= -->
+  <section id="stage" class="screen">
+    <div id="visual">
+      <div id="fallback"><div id="fallback-blur"></div><div id="fallback-art"></div></div>
+      <div id="yt-wrap"><webview id="ytv" src="about:blank" partition="persist:youtube" webpreferences="autoplayPolicy=no-user-gesture-required, backgroundThrottling=false"></webview></div>
+    </div>
+    <div id="grain" aria-hidden="true"><svg width="100%" height="100%"><filter id="grain-f"><feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" stitchTiles="stitch"></feTurbulence><feColorMatrix type="saturate" values="0"></feColorMatrix><feComponentTransfer><feFuncR type="linear" slope="2.6" intercept="-0.8"></feFuncR><feFuncG type="linear" slope="2.6" intercept="-0.8"></feFuncG><feFuncB type="linear" slope="2.6" intercept="-0.8"></feFuncB></feComponentTransfer></filter><rect width="100%" height="100%" filter="url(#grain-f)"></rect></svg></div><div id="vignette" aria-hidden="true"></div>
+    <!-- film colour: lifted teal-green shadows, warm highlights, softer contrast, like 35mm shot at night -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true"><filter id="film-grade" color-interpolation-filters="sRGB">
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues="0.06 0.2 0.42 0.66 0.86 1"></feFuncR>
+        <feFuncG type="table" tableValues="0.09 0.23 0.42 0.62 0.8 0.94"></feFuncG>
+        <feFuncB type="table" tableValues="0.1 0.22 0.38 0.55 0.72 0.84"></feFuncB>
+      </feComponentTransfer>
+    </filter></svg>
+
+    <div id="loader" aria-label="Loading"><span></span><span></span><span></span></div>
+    <p id="ad-label">Skipping ad</p>
+
+    <div id="stage-parts" class="parts"></div>
+
+    <div id="pause-icon" class="big-icon"><svg viewBox="0 0 10 12" aria-label="Paused" role="img"><rect x="0" y="0" width="3.6" height="12"></rect><rect x="6.4" y="0" width="3.6" height="12"></rect></svg></div>
+    <div id="play-icon" class="big-icon"><svg viewBox="0 0 10 12" aria-label="Playing" role="img"><polygon points="0,0 10,6 0,12"></polygon></svg></div>
+
+    <div id="controls">
+      <button class="ctl" id="c-exit" data-sq="exit" aria-label="Exit" style="left: calc(50% - 20px); bottom: -10px"><span class="sq"></span><span class="tip t-above">Exit</span></button>
+      <button class="ctl win-btn" id="c-min" aria-label="Minimize" style="right: 40px; top: 0"><span class="sq"></span><svg viewBox="0 0 20 20"><rect x="0" y="7" width="20" height="6"></rect></svg></button>
+      <button class="ctl win-btn" id="c-max" aria-label="Maximize" style="right: 20px; top: 0"><span class="sq"></span><svg viewBox="0 0 20 20"><path fill-rule="evenodd" d="M0 0H20V20H0Z M5 5V15H15V5Z"></path></svg></button>
+      <button class="ctl win-btn" id="c-close" aria-label="Close" style="right: 0; top: 0"><span class="sq"></span><svg viewBox="0 0 20 20"><path d="M0 4L4 0L10 6L16 0L20 4L14 10L20 16L16 20L10 14L4 20L0 16L6 10Z"></path></svg></button>
+      <button class="ctl" id="c-change" data-sq="listen" aria-label="Change visual" style="left: -10px; top: calc(50% - 20px)"><span class="sq"></span><span class="tip t-right">Change visual</span></button>
+      <button class="ctl" id="c-preset" data-sq="edit" aria-label="Preset" style="right: -10px; top: calc(50% - 20px)"><span class="sq"></span><span class="tip t-left" id="preset-tip">Preset 1</span></button>
+      <button class="ctl" id="c-stick" data-sq="start" aria-label="Stick" style="left: calc(50% - 20px); top: -10px"><span class="sq"></span><span class="tip t-below" id="stick-tip">Stick</span></button>
+    </div>
+  </section>
+
+  <!-- ================= EDIT PAGE ================= -->
+  <section id="edit" class="screen">
+    <!-- the same top row as the visual page: minimize / maximize / close -->
+    <div class="top-row">
+      <button class="ctl win-btn" data-win="minimize" aria-label="Minimize" style="right: 40px; top: 0"><span class="sq"></span><svg viewBox="0 0 20 20"><rect x="0" y="7" width="20" height="6"></rect></svg></button>
+      <button class="ctl win-btn" data-win="maximize-toggle" aria-label="Maximize" style="right: 20px; top: 0"><span class="sq"></span><svg viewBox="0 0 20 20"><path fill-rule="evenodd" d="M0 0H20V20H0Z M5 5V15H15V5Z"></path></svg></button>
+      <button class="ctl win-btn" data-win="quit" aria-label="Close" style="right: 0; top: 0"><span class="sq"></span><svg viewBox="0 0 20 20"><path d="M0 4L4 0L10 6L16 0L20 4L14 10L20 16L16 20L10 14L4 20L0 16L6 10Z"></path></svg></button>
+    </div>
+    <div id="markers"></div>
+    <div id="edit-parts" class="parts"></div>
+    <div id="group-tools"></div>
+
+    <!-- toolbar along the top, from the left edge to the Exit square -->
+    <div id="toolbar" role="toolbar" aria-label="Layout tools">
+      <button class="tool" id="e-add" aria-label="Add" aria-expanded="false"><svg viewBox="0 0 20 20"><rect x="8" y="0" width="4" height="20"/><rect x="0" y="8" width="20" height="4"/></svg><span class="tip t-tool">Add</span></button>
+      <button class="tool" id="e-trash" aria-label="Remove: drag a part onto this"><svg viewBox="0 0 20 20"><rect x="7" y="0" width="6" height="2"/><rect x="0" y="3" width="20" height="3"/><path fill-rule="evenodd" d="M2 7H18V20H2Z M6 10V17H8V10Z M12 10V17H14V10Z"/></svg><span class="tip t-tool">Drag here to remove</span></button>
+      <button class="tool" id="e-filter" aria-label="Filter"><span class="swatch"><span class="pic"></span><span class="grain-copy"></span></span><span class="tip t-tool" id="filter-tip">No filter</span></button>
+      <button class="tool" id="e-undo" aria-label="Undo"><svg viewBox="0 0 20 20"><rect x="0" y="6" width="2" height="4"/><rect x="2" y="4" width="2" height="8"/><rect x="4" y="2" width="2" height="12"/><rect x="6" y="6" width="12" height="4"/><rect x="14" y="10" width="4" height="10"/></svg><span class="tip t-tool">Undo</span></button>
+      <button class="tool" id="e-redo" aria-label="Redo"><svg viewBox="0 0 20 20"><rect x="18" y="6" width="2" height="4"/><rect x="16" y="4" width="2" height="8"/><rect x="14" y="2" width="2" height="12"/><rect x="2" y="6" width="12" height="4"/><rect x="2" y="10" width="4" height="10"/></svg><span class="tip t-tool">Redo</span></button>
+    </div>
+    <!-- tools for what's selected: top right, only while something is selected -->
+    <div id="seltools" role="toolbar" aria-label="Tools for the selection">
+      <button class="tool" id="e-align" aria-label="Left and right alignment of the selected group"><svg viewBox="0 0 10 10"></svg><span class="tip t-tool" id="align-tip">Align</span></button>
+      <button class="tool" id="e-valign" aria-label="Up and down alignment of the selected group"><svg viewBox="0 0 10 10"></svg><span class="tip t-tool" id="valign-tip">Align top</span></button>
+      <button class="tool" id="e-hugw" aria-label="Width: hug the text or fixed"><svg viewBox="0 0 20 20"></svg><span class="tip t-tool" id="hugw-tip">Hug width</span></button>
+      <button class="tool" id="e-hugh" aria-label="Height: hug the text or fixed"><svg viewBox="0 0 20 20"></svg><span class="tip t-tool" id="hugh-tip">Hug height</span></button>
+      <button class="tool" id="e-size" aria-label="Text size of the selection" aria-expanded="false"><svg viewBox="0 0 20 20"><rect x="9" y="0" width="2" height="20"/><rect x="4" y="7" width="12" height="6"/></svg><span class="tip t-tool" id="size-tip">Size</span></button>
+      <button class="tool" id="e-style" aria-label="Style of the selected group"><svg viewBox="0 0 20 20"><path fill-rule="evenodd" d="M1 1H13V13H1Z M3 3V11H11V3Z"/><rect x="7" y="7" width="12" height="12"/></svg><span class="tip t-tool" id="style-tip">Style</span></button>
+      <button class="tool" id="e-font" aria-label="Font of the selected text"><span class="glyph">T</span><span class="tip t-tool" id="font-tip">Font</span></button>
+      <button class="tool" id="e-case" aria-label="Caps of the selected text"><span class="glyph small">AA</span><span class="tip t-tool" id="case-tip">Caps</span></button>
+      <button class="tool" id="e-gap" aria-label="Gap between the parts of the selected group"><svg viewBox="0 0 10 10"><rect x="0" y="0" width="2" height="10"/><rect x="8" y="0" width="2" height="10"/><rect x="3" y="4" width="4" height="2"/></svg><span class="tip t-tool" id="gap-tip">Gap</span></button>
+      <button class="tool" id="e-group" aria-label="Group or ungroup the selection"><span class="glyph">G</span><span class="tip t-tool" id="group-tip">Group</span></button>
+    </div>
+    <div id="size-pop" role="slider" aria-label="Text size" aria-orientation="vertical"><div class="track"></div><span class="spot" style="top: 0"></span><span class="spot" style="top: 40px"></span><span class="spot" style="top: 80px"></span><span class="spot" style="top: 120px"></span><span class="spot" style="top: 160px"></span><div class="knob"></div></div>
+    <div id="marquee" aria-hidden="true"></div>
+    <div id="add-panel" role="group" aria-label="Add to the layout"></div>
+    <div id="lyric-menu" role="radiogroup" aria-label="Lyrics style"></div>
+    <p id="filter-tag" aria-live="polite"></p>
+
+    <div id="settings" role="region" aria-label="Settings">
+      <div class="col"><p class="head">Preset</p><div id="set-presets"></div></div>
+      <div class="col"><p class="head">Show</p><div id="set-show"></div></div>
+      <div class="col"><p class="head">Filters</p><div id="set-filters"></div></div>
+      <div class="col"><p class="head">Lyrics</p><div id="set-lyrics"></div></div>
+    </div>
+
+    <div id="help" role="dialog" aria-label="How the blocks work">
+      <div class="help-box">
+      <svg aria-hidden="true" width="1280" height="720" viewBox="0 0 1280 720">
+        <g stroke="#5c5c5c" stroke-width="1" fill="none">
+          <path d="M640 236 V170"></path><path d="M630 350 H330"></path><path d="M856 236 L930 180"></path><path d="M856 466 L930 520"></path>
+        </g>
+        <rect x="440" y="250" width="400" height="200" fill="#1c1c1c"></rect>
+        <g fill="#ffffff"><rect x="635" y="245" width="10" height="10"></rect><rect x="635" y="445" width="10" height="10"></rect></g>
+        <rect x="631" y="341" width="18" height="18" fill="none" stroke="#ffffff" stroke-width="2"></rect>
+        <g transform="translate(840 240)" fill="#ffffff"><rect x="5" y="0" width="5" height="2"></rect><rect x="8" y="0" width="2" height="5"></rect><rect x="6" y="2" width="2" height="2"></rect><rect x="4" y="4" width="2" height="2"></rect><rect x="2" y="6" width="2" height="2"></rect><rect x="0" y="8" width="5" height="2"></rect><rect x="0" y="5" width="2" height="5"></rect></g>
+        <g transform="translate(840 450)" fill="#ffffff"><rect x="0" y="1" width="10" height="2"></rect><rect x="0" y="4" width="6" height="2"></rect><rect x="0" y="7" width="8" height="2"></rect></g>
+        <rect x="440" y="250" width="400" height="200" fill="none" stroke="#5c5c5c" stroke-dasharray="4 4"></rect>
+      </svg>
+      <div class="help-notes">
+        <p style="left: 490px; top: 110px; width: 300px; text-align: center"><b>Joining.</b> Drag a part against another one. Squares appear where they'll join. Let go and they lock together edge to edge.</p>
+        <p style="left: 80px; top: 300px; width: 240px"><b>Block.</b> Drag the middle square to pull one part out of its group. Its outline gets thicker when the part is snapped to the screen.</p>
+        <p style="left: 80px; top: 420px; width: 240px"><b>Drag anywhere else</b> to move the part and everything joined to it. Joined parts snap as one shape to the corners, side middles and center.</p>
+        <p style="left: 940px; top: 140px; width: 260px"><b>Arrows.</b> Drag to make it bigger or smaller. It grows from the middle and sticks at S, M, L and XL.</p>
+        <p style="left: 940px; top: 510px; width: 260px"><b>Lines.</b> Click to switch left, middle and right.</p>
+        <p style="left: 470px; top: 570px; width: 340px; color: #a6a6a6">Settings (left square) holds the presets, what to show, filters and the lyrics look.</p>
+      </div>
+      </div>
+      <p class="help-title">How the blocks work</p>
+    </div>
+
+    <button class="ctl" id="e-exit" data-sq="exit" aria-label="Exit" style="left: calc(50% - 20px); bottom: -10px"><span class="sq"></span><span class="tip t-above">Exit</span></button>
+    <div class="ctl" data-sq="listen" aria-hidden="true" style="left: -10px; top: calc(50% - 20px); pointer-events: none"><span class="sq"></span></div>
+    <button class="ctl" id="e-preset" data-sq="edit" aria-label="Preset 1, click for the next one" style="right: -10px; top: calc(50% - 20px)"><span class="sq"></span><span class="tip t-left" id="e-preset-tip">Preset 1</span></button>
+    <button class="ctl" id="e-reset" data-sq="start" aria-label="Reset" style="left: calc(50% - 20px); top: -10px"><span class="sq"></span><span class="tip t-below" id="reset-tip">Reset</span></button>
+  </section>
+
+  <script src="layout.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

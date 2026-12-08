@@ -1,0 +1,5 @@
+node_modules/
+dist/
+*.log
+vizualize-log.txt
+vizualize-layout.json

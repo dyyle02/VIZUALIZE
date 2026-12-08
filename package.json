@@ -1,0 +1,20 @@
+{
+  "name": "vizualize",
+  "productName": "VIZUALIZE",
+  "version": "0.3.0",
+  "description": "Visuals that play along with the music you're listening to.",
+  "main": "main.js",
+  "author": "Dylan Le",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "package": "electron-packager . VIZUALIZE --platform=win32 --arch=x64 --out=dist --overwrite --ignore=^/dist --ignore=^/test --ignore=^/build && node build/seticon.mjs dist/VIZUALIZE-win32-x64/VIZUALIZE.exe build/icon.ico"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.6.1",
+    "pe-library": "^2.0.3",
+    "resedit": "^3.1.1"
+  }
+}

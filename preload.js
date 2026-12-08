@@ -1,0 +1,25 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('storm', {
+  onMedia: (cb) => ipcRenderer.on('media', (_e, m) => cb(m)),
+  onBrightness: (cb) => ipcRenderer.on('brightness', (_e, b) => cb(b)),
+  onFullscreen: (cb) => ipcRenderer.on('fullscreen', (_e, f) => cb(f)),
+  onCover: (cb) => ipcRenderer.on('cover', (_e, c) => cb(c)),
+  settings: () => ipcRenderer.invoke('settings'),
+  setApps: (apps) => ipcRenderer.invoke('set-apps', apps),
+  setLayout: (layout) => ipcRenderer.invoke('set-layout', layout),
+  findVisuals: (track) => ipcRenderer.invoke('find-visuals', track),
+  songMeta: (track) => ipcRenderer.invoke('song-meta', track),
+  lyrics: (track) => ipcRenderer.invoke('lyrics', track),
+  translate: (texts) => ipcRenderer.invoke('translate', texts),
+  ink: (on) => ipcRenderer.invoke('ink', on),
+  win: (action) => ipcRenderer.invoke('win', action),
+  pullOut: () => ipcRenderer.invoke('pull-out'),
+  media: (action, appId) => ipcRenderer.invoke('media', action, appId),
+  pullEnd: () => ipcRenderer.invoke('pull-end'),
+  moveStart: () => ipcRenderer.invoke('move-start'),
+  moveEnd: () => ipcRenderer.invoke('move-end'),
+  log: (msg) => ipcRenderer.invoke('log', msg),
+  cursorIn: () => ipcRenderer.invoke('cursor-in'),
+  adblockRelax: () => ipcRenderer.invoke('adblock-relax'),
+});

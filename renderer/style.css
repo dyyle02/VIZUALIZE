@@ -1,0 +1,368 @@
+@font-face { font-family: 'Syne'; font-weight: 800; src: url('fonts/syne-latin-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Instrument Sans'; font-weight: 400; src: url('fonts/instrument-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Instrument Sans'; font-weight: 500; src: url('fonts/instrument-sans-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Instrument Sans'; font-weight: 600; src: url('fonts/instrument-sans-latin-600-normal.woff2') format('woff2'); }
+
+:root { --ink: #ffffff; --muted: #a6a6a6; --track: rgba(255,255,255,0.25); --off: #3a3a3a; }
+body.ink-dark #stage { --ink: #000000; --muted: #3d3d3d; --track: rgba(0,0,0,0.25); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #000; color: #fff;
+  font-family: 'Instrument Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; user-select: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+.screen { position: fixed; inset: 0; display: none; }
+body.screen-start #start, body.screen-stage #stage, body.screen-edit #edit { display: block; }
+
+.sq { display: block; width: 20px; height: 20px; background: #fff; flex: none; }
+/* button labels: white on a black background cut tight to the words */
+.tip { position: absolute; white-space: nowrap; font-size: 13px; font-weight: 400; color: #fff; background: #000;
+  line-height: 1.25; pointer-events: none; opacity: 0; z-index: 2; }
+.show-tips .tip, button:hover > .tip, button:focus-visible > .tip, button.show-tip > .tip { opacity: 1; }
+.flying .tip { opacity: 0 !important; }
+.tip.force { opacity: 1; }
+
+/* ---------- starting page ---------- */
+#start { -webkit-app-region: drag; }
+#start .cross { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: grid; grid-template-columns: 40px auto 40px; grid-template-rows: 40px auto 40px; gap: 30px; align-items: center; justify-items: center; }
+.logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 20px; letter-spacing: 0.08em; padding-left: 0.08em;
+  line-height: 1; white-space: nowrap; color: #fff; text-box: trim-both cap alphabetic; opacity: 0; }
+#start.title-on .logo { opacity: 1; }
+.sq-btn { position: relative; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; -webkit-app-region: no-drag; }
+.sq-btn .sq { opacity: 0; }
+#start.sq-on .sq-btn .sq { opacity: 1; }
+.tip-up { bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); }
+.tip-down { top: calc(100% + 10px); left: 50%; transform: translateX(-50%); }
+.tip-right { left: calc(100% + 10px); top: 50%; transform: translateY(-50%); }
+.tip-left { right: calc(100% + 10px); top: 50%; transform: translateY(-50%); }
+#start:not(.ready) .tip, #start.panel-open [data-key="listen"] .tip { opacity: 0 !important; }
+.picker-wrap { position: relative; width: 40px; height: 40px; }
+#media-panel { position: absolute; right: calc(100% + 20px); top: 50%; transform: translateY(-50%); display: none; flex-direction: column; gap: 2px;
+  -webkit-app-region: no-drag; }
+#start.panel-open #media-panel { display: flex; }
+.check { display: flex; align-items: center; gap: 12px; min-height: 30px; white-space: nowrap; font-size: 12px; font-weight: 500; color: #fff; text-align: left; }
+.check .box { width: 20px; height: 20px; flex: none; background: var(--off); }
+.check.on .box { background: #fff; }
+#media-panel .empty { font-size: 11px; color: #a6a6a6; white-space: nowrap; }
+
+/* ---------- shared: edge buttons ---------- */
+.ctl { position: absolute; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; z-index: 10; -webkit-app-region: no-drag; }
+.t-below { top: 50px; left: 50%; transform: translateX(-50%); }
+.t-above { bottom: 50px; left: 50%; transform: translateX(-50%); }
+.t-right { left: 50px; top: 50%; transform: translateY(-50%); }
+.t-left { right: 50px; top: 50%; transform: translateY(-50%); }
+
+/* ---------- visual page ---------- */
+#stage { cursor: default; }
+#visual { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity 0.6s ease; }
+#stage.has-visual #visual { opacity: 1; }
+#stage.bw #visual { filter: grayscale(1) contrast(1.6) brightness(0.92); }
+/* Grain: colour grade from Dylan's photos, the "coarse" grain he picked made a bit smaller, dark edges. Nothing blurred */
+#stage.grain #visual { filter: url(#film-grade) saturate(0.95) contrast(1.08); }
+#stage.grain.bw #visual { filter: url(#film-grade) grayscale(1) contrast(1.6) brightness(0.92); }
+#grain { position: absolute; inset: 0; mix-blend-mode: overlay; opacity: 0; pointer-events: none; }
+#stage.grain.has-visual #grain { opacity: 1; }
+#vignette { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.25) 100%); } /* only a faint darkening at the corners */
+#stage.grain.has-visual #vignette { opacity: 1; }
+/* the video fades in, but hides at once when it changes, so the next YouTube page never shows while it loads */
+#yt-wrap { position: absolute; inset: 0; opacity: 0; transition: none; pointer-events: none; }
+#ytv { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; background: #000; }
+#stage.yt-on #yt-wrap { opacity: 1; transition: opacity 0.6s ease; }
+#fallback { position: absolute; inset: 0; display: none; }
+#stage.fallback-on #fallback { display: block; }
+#fallback-blur { position: absolute; inset: -10%; background: center / cover no-repeat; filter: blur(60px) brightness(0.55) saturate(1.3); }
+#fallback-art { position: absolute; left: 50%; top: 50%; height: 62%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  background: center / cover no-repeat; box-shadow: 0 30px 80px rgba(0,0,0,0.5); }
+
+#loader { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; gap: 2px; }
+#loader span { width: 20px; height: 20px; background: #fff; opacity: 0; } /* only the lit square shows */
+#loader span.on { opacity: 1; }
+#stage.loading #loader { display: flex; }
+#stage.frozen #loader span { transition: none; }
+
+.big-icon { position: absolute; inset: 0; display: none; justify-content: center; pointer-events: none; }
+.big-icon svg { display: block; height: 100%; aspect-ratio: 10 / 12; fill: var(--ink); }
+#stage.show-pause #pause-icon, #stage.show-play #play-icon { display: flex; }
+
+#controls { position: absolute; inset: 0; pointer-events: none; transition: opacity 0.3s ease; }
+#stage.controls-off #controls { opacity: 0; }
+#stage.controls-off #controls .ctl { pointer-events: none; }
+#controls .ctl { pointer-events: auto; }
+#controls .sq { background: var(--ink); transition: background 0.3s ease; }
+.handle-row { position: absolute; top: 0; height: 20px; pointer-events: auto; -webkit-app-region: drag; background: var(--ink); transition: background 0.3s ease; }
+.ctl.win-btn { width: 20px; height: 20px; }
+.win-btn svg { display: none; width: 20px; height: 20px; fill: var(--ink); }
+.win-btn:hover .sq, .win-btn:focus-visible .sq { display: none; }
+.win-btn:hover svg, .win-btn:focus-visible svg { display: block; }
+
+/* ---------- parts (visual page and edit page) ---------- */
+.parts { position: absolute; inset: 0; pointer-events: none; }
+.part { position: absolute; left: 0; top: 0; color: var(--ink); }
+#stage .part { transition: opacity 0.4s ease; }
+.part .muted { margin: 0; font-size: calc(11px * var(--k)); font-weight: 600; color: var(--muted); white-space: nowrap; }
+.part .strong { margin: 0; font-size: calc(13px * var(--k)); font-weight: 600; white-space: nowrap; }
+.part .col { display: flex; flex-direction: column; gap: calc(4px * var(--k)); }
+.part .title { margin: 0; font-family: 'Syne', sans-serif; font-size: calc(14px * var(--k)); font-weight: 800; letter-spacing: 0.04em; line-height: 1.2; white-space: nowrap; }
+.title-box { overflow: hidden; }
+.title-track { display: inline-flex; gap: 56px; }
+.title-track.marquee { animation: viz-marquee var(--dur) linear infinite; }
+@keyframes viz-marquee { from { transform: translateX(0); } to { transform: translateX(var(--shift)); } }
+.title-track .copy { display: none; }
+.title-track.marquee .copy { display: inline; }
+.part .cover { width: calc(76px * var(--k)); height: calc(76px * var(--k)); background: #1c1c1c center / cover no-repeat; display: flex; align-items: center; justify-content: center; }
+/* a music-note icon marks the cover on the edit page until a real cover is there */
+.part .cover .cover-icon { display: none; width: 40%; height: 40%; fill: #5c5c5c; shape-rendering: crispEdges; }
+#edit .part .cover:not(.has-art) .cover-icon { display: block; }
+.part .timeline { display: flex; align-items: center; gap: calc(10px * var(--k)); }
+.part.time-left .timeline { flex-direction: row-reverse; }
+.part .bar { width: calc(160px * var(--k)); height: 2px; background: var(--track); }
+.part .bar-fill { height: 2px; width: 0; background: var(--ink); }
+.part .lyrics { font-size: calc(15px * var(--k)); font-weight: 700; line-height: 1.15; white-space: nowrap; }
+.part .lyr-track { display: flex; flex-direction: column; will-change: transform; }
+.part .lyrics p { margin: 0; display: flex; flex-direction: column; align-items: inherit; }
+/* English meaning under lyrics in another language, in small text */
+.part .lyrics .tr { display: none; }
+/* other languages: the original line stays full size, its English meaning sits above it, small, in brackets */
+.part .lyrics.translated .tr { display: inline-block; font-size: 0.6em; order: -1; }
+.part .rot .rot-tr { display: none; font-size: 0.6em; text-transform: none; text-align: left; }
+.part .rot.translated .rot-tr { display: block; }
+.part .lyrics .dim { opacity: 1; }
+#edit .part .lyr-track p:nth-child(5) { display: none; }
+.part .lyrics span { display: inline-block; line-height: 1.2; }
+.part.look-bg .lyrics span { background: #000; color: #fff; }
+.part.look-outline .lyrics span { text-shadow: calc(-1.5px * var(--k)) calc(-1.5px * var(--k)) 0 #000, calc(1.5px * var(--k)) calc(-1.5px * var(--k)) 0 #000,
+  calc(-1.5px * var(--k)) calc(1.5px * var(--k)) 0 #000, calc(1.5px * var(--k)) calc(1.5px * var(--k)) 0 #000, 0 calc(-1.5px * var(--k)) 0 #000,
+  0 calc(1.5px * var(--k)) 0 #000, calc(-1.5px * var(--k)) 0 0 #000, calc(1.5px * var(--k)) 0 0 #000; }
+#edit .part.yellow .lyrics .now span { color: #ffd400; }
+/* lyrics move up at a steady speed when the line changes */
+.part .viz { display: flex; align-items: flex-end; gap: calc(4px * var(--k)); padding: 2px 0; }
+.part .viz .vc { display: flex; flex-direction: column-reverse; gap: calc(4px * var(--k)); }
+.part .viz .vc span { display: block; width: calc(10px * var(--k)); height: calc(10px * var(--k)); background: var(--ink); }
+.part.a-left .col, .part.a-left .lyr-track { align-items: flex-start; text-align: left; }
+.part.a-center .col, .part.a-center .lyr-track { align-items: center; text-align: center; }
+.part.a-right .col, .part.a-right .lyr-track { align-items: flex-end; text-align: right; }
+
+/* ---------- edit page ---------- */
+#edit { background: #333333; }
+#edit .part { pointer-events: auto; cursor: grab; touch-action: none; --ink: #fff; --muted: #a6a6a6; --track: rgba(255,255,255,0.25); }
+#edit .part.dragging { cursor: grabbing; z-index: 2; }
+#edit.settings-on .part { opacity: 0.35; pointer-events: none; }
+.part .conn { position: absolute; width: 10px; height: 10px; background: #fff; opacity: 0; pointer-events: none; }
+.part .conn.lit { opacity: 0; } /* the small join squares stay hidden; the dashed outline shows where a part will join */
+.part .conn.top { left: calc(50% - 5px); top: -5px; } .part .conn.bottom { left: calc(50% - 5px); bottom: -5px; }
+.part .conn.left { left: -5px; top: calc(50% - 5px); } .part .conn.right { right: -5px; top: calc(50% - 5px); }
+.part .block { position: absolute; left: calc(50% - 10px); top: calc(50% - 10px); width: 20px; height: 20px; border: 2px solid #fff; cursor: move; z-index: 3; }
+.part .block.snapped { border-width: 5px; }
+.part .sizer { position: absolute; right: -5px; top: -5px; width: 10px; height: 10px; background: #fff; cursor: nesw-resize; touch-action: none; z-index: 4; }
+.part .sizer svg, .part .aligner svg { display: block; width: 10px; height: 10px; fill: #fff; shape-rendering: crispEdges; }
+.part .aligner { position: absolute; right: -5px; bottom: -5px; width: 10px; height: 10px; display: block; z-index: 4; }
+.part .size-tag { position: absolute; right: -10px; top: -30px; font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap; }
+#edit.settings-on .part .block, #edit.settings-on .part .sizer, #edit.settings-on .part .aligner { display: none; }
+.guide { position: absolute; background: #fff; pointer-events: none; }
+
+#settings { position: absolute; inset: 0; background: #000; padding: 90px 20px 20px 90px; display: none; gap: 100px; z-index: 4; }
+#edit.settings-on #settings { display: flex; }
+#settings .col { display: flex; flex-direction: column; gap: 2px; }
+#settings .head { margin: 0 0 8px; font-size: 11px; font-weight: 600; color: #a6a6a6; }
+#settings .gap { height: 12px; }
+
+#help { position: absolute; inset: 0; background: #000; display: none; z-index: 9; cursor: pointer; overflow: hidden; }
+#edit.help-on #help { display: block; }
+.help-box { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: 0 0; font-size: 12px; line-height: 1.4; }
+.help-box svg { position: absolute; inset: 0; }
+.help-notes p { position: absolute; margin: 0; }
+.help-title { position: absolute; left: 0; top: 0; margin: 0 0 0 -0.07em; font-family: 'Syne', sans-serif; font-weight: 800; font-size: 20px;
+  line-height: 1; text-transform: uppercase; text-box: trim-both cap alphabetic; }
+
+/* while YouTube plays an ad: hide it, show the loading squares with a label above */
+#ad-label { position: absolute; left: 50%; top: calc(50% - 30px); transform: translateX(-50%); display: none;
+  font-size: 13px; font-weight: 400; color: #fff; background: #000; line-height: 1.25; white-space: nowrap; }
+#stage.ad #yt-wrap { opacity: 0 !important; transition: none; }
+#stage.ad #loader { display: flex; }
+#stage.ad #ad-label { display: block; }
+
+/* Brainrot: condensed lowercase words that build up in a narrow justified block. Plain / Black behind / Black outline still apply */
+.part .lyrics .rot { display: none; margin: 0; }
+.part.brainrot .lyr-track { display: none; }
+.part.brainrot .lyrics { height: auto; }
+.part.brainrot .lyrics .rot { display: block; width: calc(150px * var(--k)); min-height: calc(4 * 1.1 * 22px * var(--k)); color: var(--ink);
+  font-family: 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif; font-stretch: condensed; font-weight: 400; font-size: calc(22px * var(--k));
+  line-height: 1.1; letter-spacing: -0.01em; text-transform: lowercase; white-space: normal; text-align: justify; text-align-last: justify; } /* every line, the last one too, stretches edge to edge */
+.part.brainrot.look-bg .lyrics .rot { background: none; color: #fff; }
+/* "Black behind" on brainrot: black just behind each line of words (like the other lyrics), not a block filling the box */
+.part.brainrot.look-bg .lyrics .rot [data-f="rot"] { display: inline; background: #000; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.part.brainrot.look-outline .lyrics .rot { color: #fff; text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000, 0 -1.5px 0 #000, 0 1.5px 0 #000, -1.5px 0 0 #000, 1.5px 0 0 #000; }
+.part.brainrot.yellow .lyrics .rot { color: #ffd400; }
+
+#stage.controls-off { cursor: none; }
+
+/* Shadow look: white words with a soft dark shadow */
+.part.look-shadow .lyrics span, .part.brainrot.look-shadow .lyrics .rot { color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.6); }
+
+/* edit page: tools only on the part (group) under the mouse */
+#edit .part .block, #edit .part .sizer, #edit .part .aligner { opacity: 0; pointer-events: none; }
+#edit .part.hot .block, #edit .part.hot .sizer, #edit .part.hot .aligner { opacity: 1; pointer-events: auto; }
+#edit .part .aligner.off { display: none; }
+#settings .sub { margin: 0 0 6px; font-size: 11px; font-weight: 600; color: #fff; }
+
+/* new layout: every part has an outline that shows when the mouse gets near (a wide invisible area around it) */
+#edit .part .hit { position: absolute; inset: 0; }
+#edit .part .outline { position: absolute; inset: 0; border: 1px solid #fff; opacity: 0; pointer-events: none; }
+#edit .part.hot .outline { opacity: 1; }
+#edit .part.hot { z-index: 3; }
+#edit.settings-on .part .hit, #edit.settings-on .part .outline { display: none; }
+
+/* ===== edit page, fresh layout: one outline per group, tools on the group ===== */
+#edit .part .block, #edit .part .sizer, #edit .part .aligner, #edit .part .outline, #edit .part .size-tag { display: none !important; }
+#group-tools { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.gframe { position: absolute; border: 1px solid #fff; pointer-events: none; }
+.gframe.idle { border-color: #6e6e6e; }
+.gletter { position: absolute; font-size: 11px; font-weight: 700; line-height: 13px; color: #6e6e6e; pointer-events: none; }
+.gletter.hot { color: #fff; }
+.gtool { position: absolute; pointer-events: auto; }
+.gblock { width: 20px; height: 20px; border: 2px solid #fff; cursor: move; touch-action: none; }
+.gblock.snapped { border-width: 5px; }
+.gsize { width: 10px; height: 10px; background: #fff; cursor: nesw-resize; touch-action: none; }
+.galign, .gsplit { width: 10px; height: 10px; display: block; }
+.galign svg, .gsplit svg { display: block; width: 10px; height: 10px; fill: #fff; shape-rendering: crispEdges; }
+.gtag { position: absolute; font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap; pointer-events: none; }
+.corner-btn { position: absolute; width: 20px; height: 20px; z-index: 10; }
+.corner-btn svg { display: block; width: 20px; height: 20px; fill: #fff; shape-rendering: crispEdges; }
+.t-corner-top { left: 40px; top: 40px; }
+.t-corner-bottom { left: 40px; bottom: 40px; }
+#e-trash.over svg { transform: scale(1.6); transform-origin: 0 100%; }
+/* + list: a black bar runs down the left edge under the +, its squares stacked flush on it, labels beside it on black */
+#add-panel { position: absolute; left: 0; top: 20px; display: none; flex-direction: column; gap: 0; z-index: 11; }
+#edit.add-open #add-panel { display: flex; }
+#add-panel .row { display: flex; align-items: center; gap: 10px; height: 20px; padding: 0; text-align: left; color: #fff; }
+#add-panel .row .box { width: 20px; height: 20px; flex: none; background: #000; }
+#add-panel .row.on .box { background: #fff; }
+#add-panel .row .lbl { font-size: 13px; line-height: 1.25; background: #000; white-space: nowrap; }
+#add-panel .bar { width: 20px; height: 20px; background: #000; }
+#add-panel .row.head .box { background: #000; }
+#add-panel .row.head .lbl { color: #a6a6a6; }
+#lyric-menu { position: absolute; display: none; flex-direction: column; gap: 2px; background: #000; z-index: 11; }
+#edit.lyrics-open #lyric-menu { display: flex; }
+/* Brainrot as a lyric style: the narrow off-white block from the video */
+
+
+#filter-tag { position: absolute; margin: 0; transform: translateX(-50%); font-size: 13px; line-height: 1.25; color: #fff; background: #000; white-space: nowrap; pointer-events: none; opacity: 0; z-index: 12; }
+#filter-tag.on { opacity: 1; }
+
+/* toolbar: spread evenly from the top-left corner to just before the Exit square */
+#toolbar { position: absolute; left: 0; top: 0; width: calc(50% - 30px); height: 20px; display: flex; justify-content: space-between; z-index: 10; }
+#toolbar .tool, #seltools .tool { position: relative; width: 20px; height: 20px; flex: none; }
+#toolbar .tool svg, #seltools .tool svg { display: block; width: 20px; height: 20px; fill: #fff; shape-rendering: crispEdges; }
+#toolbar .tool:disabled svg, #seltools .tool:disabled svg { fill: #5c5c5c; }
+.t-tool { left: 0; top: 30px; }
+#e-trash.over svg { transform: scale(1.4); transform-origin: 50% 0; }
+/* filter button: a small square of picture that shows the filter */
+#e-filter .swatch { position: absolute; inset: 0; overflow: hidden; }
+#e-filter .pic { position: absolute; inset: 0; background: linear-gradient(160deg, #1b2a33 0%, #3a2f45 40%, #b0532e 75%, #e9a25a 100%); }
+#edit.f-bw #e-filter .pic { filter: grayscale(1) contrast(1.35); }
+#edit.f-film #e-filter .pic { filter: url(#film-grade) saturate(0.95); }
+#edit.f-film.f-bw #e-filter .pic { filter: url(#film-grade) grayscale(1) contrast(1.35); }
+#e-filter .grain-copy { position: absolute; inset: 0; opacity: 0; mix-blend-mode: overlay; background-image: var(--grain-img); background-size: 60px; }
+#edit.f-film #e-filter .grain-copy { opacity: 0.9; }
+#marquee { position: absolute; border: 1px dashed #fff; display: none; pointer-events: none; z-index: 6; }
+#marquee.on { display: block; }
+.gframe.target { border-style: dashed; }
+#seltools .tool svg.arrow { shape-rendering: geometricPrecision; }
+
+/* song name, artist, album, date and timeline: the same looks as the lyrics (block, outline, shadow) */
+.part.look-bg .title, .part.look-bg .muted { background: #000; }
+.part.look-bg .title { color: #fff; }
+.part.look-bg .muted { color: #a6a6a6; }
+.part.look-bg .timeline { background: #000; padding-left: calc(4px * var(--k)); }
+.part.look-bg .bar { background: rgba(255,255,255,0.25); }
+.part.look-bg .bar-fill { background: #fff; }
+.part.look-outline .title, .part.look-outline .muted { text-shadow: calc(-1.5px * var(--k)) calc(-1.5px * var(--k)) 0 #000, calc(1.5px * var(--k)) calc(-1.5px * var(--k)) 0 #000,
+  calc(-1.5px * var(--k)) calc(1.5px * var(--k)) 0 #000, calc(1.5px * var(--k)) calc(1.5px * var(--k)) 0 #000, 0 calc(-1.5px * var(--k)) 0 #000,
+  0 calc(1.5px * var(--k)) 0 #000, calc(-1.5px * var(--k)) 0 0 #000, calc(1.5px * var(--k)) 0 0 #000; }
+.part.look-outline .title { color: #fff; }
+.part.look-outline .bar { box-shadow: 0 0 0 1.5px #000; }
+.part.look-shadow .title, .part.look-shadow .muted { text-shadow: 0 2px 10px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.6); }
+.part.look-shadow .title { color: #fff; }
+.part.look-shadow .bar { box-shadow: 0 2px 10px rgba(0,0,0,0.85); }
+
+/* fonts: head (Syne, wide and heavy) or body (Instrument Sans); caps: ALL CAPS, as written, or lowercase */
+.part.f-head .title, .part.f-head .muted, .part.f-head .strong, .part.f-head:not(.brainrot) .lyrics span { font-family: 'Syne', sans-serif; font-weight: 800; letter-spacing: 0.04em; }
+.part.f-body .title { font-family: 'Instrument Sans', system-ui, sans-serif; font-weight: 700; letter-spacing: 0; }
+.part.c-upper { text-transform: uppercase; }
+.part.c-lower { text-transform: lowercase; }
+/* nothing runs off the screen: text that's too wide for the window goes onto another line */
+.part { max-width: calc(100vw - 40px); }
+#edit .part { max-width: calc(100% - 40px); }
+.part .title, .part .muted, .part .strong { white-space: normal; overflow-wrap: break-word; }
+.part .title-box { max-width: 100%; }
+.part .title-track { display: inline-flex; max-width: 100%; }
+.part .title-track .title { min-width: 0; }
+.part.a-center .title, .part.a-center .muted, .part.a-center .strong { text-align: center; }
+.part.a-right .title, .part.a-right .muted, .part.a-right .strong { text-align: right; }
+
+/* the album cover filling the whole screen (after the last visual, before starting over) */
+#stage.cover-fill #fallback-blur { display: none; }
+#stage.cover-fill #fallback-art { left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto; transform: none; box-shadow: none; }
+
+/* the selection's tools: top right, from the Exit square to the right edge, only while something is selected */
+#seltools { position: absolute; right: 0; top: 0; width: calc(50% - 30px); height: 20px; display: none; justify-content: space-between; z-index: 10; }
+#edit.has-sel #seltools { display: flex; }
+#seltools .tool:last-child .tip, #seltools .tool:nth-last-child(2) .tip { left: auto; right: 0; }
+
+/* letter buttons (font, caps, group) */
+#seltools .tool .glyph { display: block; width: 20px; height: 20px; line-height: 20px; text-align: center; color: #fff;
+  font-family: 'Instrument Sans', system-ui, sans-serif; font-weight: 600; font-size: 19px; letter-spacing: 0; }
+#seltools .tool .glyph.small { font-size: 13px; letter-spacing: -0.02em; }
+#seltools .tool:disabled .glyph { color: #5c5c5c; }
+
+/* top row on the start and edit pages, same as the visual page; the edit toolbars sit one row lower to make room */
+.top-row { position: absolute; inset: 0 0 auto 0; height: 20px; z-index: 12; pointer-events: none; }
+.top-row .handle-row, .top-row .ctl { pointer-events: auto; }
+/* toolbars share the row with the middle square and minimize / maximize / close (the selection's stops short of those) */
+#toolbar, #seltools { top: 0; }
+#seltools { right: 80px; width: calc(50% - 110px); }
+#seltools .tool:last-child .tip, #seltools .tool:nth-last-child(2) .tip { right: 0; }
+
+/* a lyric line too long for the window wraps onto a second line */
+.part .lyrics .lyr-track span { white-space: normal; max-width: 100%; }
+
+/* a part with a set box: the text wraps inside it and lines up by the part's alignment */
+.part.boxed { max-width: none; }
+.part.boxed .title-box, .part.boxed .title-track { display: block; width: 100%; }
+.part.boxed.a-center .title-box, .part.boxed.a-center .col { text-align: center; align-items: center; }
+.part.boxed.a-right .title-box, .part.boxed.a-right .col { text-align: right; align-items: flex-end; }
+
+/* invisible grab strips along a selected box's sides and corners */
+.gtool.ghandle { position: absolute; background: transparent; pointer-events: auto; touch-action: none; z-index: 2; }
+
+/* the size slider under the Size button */
+#size-pop { position: absolute; width: 20px; height: 160px; display: none; z-index: 13; cursor: ns-resize; touch-action: none; }
+#edit.size-open #size-pop { display: block; }
+#size-pop .track { position: absolute; left: 9px; top: 0; width: 2px; height: 160px; background: #fff; }
+#size-pop .knob { position: absolute; left: 0; width: 20px; height: 10px; margin-top: -5px; background: #fff; }
+
+/* brainrot: the word block always sits in the middle of the lyrics box */
+.part.brainrot .lyrics .rot { margin-left: auto; margin-right: auto; }
+.part.brainrot .lyrics { display: flex; flex-direction: column; justify-content: center; }
+
+/* the two toolbars swapped: the selection's tools on the left, add / bin / filter / undo / redo on the right */
+#seltools { left: 0; right: auto; width: calc(50% - 30px); }
+#toolbar { left: auto; right: 80px; width: calc(50% - 110px); }
+#add-panel { left: calc(50% + 30px); }
+#seltools .tool:last-child .tip, #seltools .tool:nth-last-child(2) .tip { left: 0; right: auto; }
+#toolbar .tool:last-child .tip, #toolbar .tool:nth-last-child(2) .tip { left: auto; right: 0; }
+
+#size-pop .spot { position: absolute; left: 5px; width: 10px; height: 2px; margin-top: -1px; background: #fff; }
+
+/* hug width: the box follows the text, which stays on one line however long it gets */
+.part.hug-w { max-width: none; }
+.part.hug-w .title, .part.hug-w .muted, .part.hug-w .strong { white-space: nowrap; }
+.part.hug-w .lyrics .lyr-track span { white-space: nowrap; max-width: none; }
+
+/* no focus ring: a button you clicked doesn't get an orange outline when a key (like play/pause) is pressed later */
+button:focus, button:focus-visible, :focus-visible { outline: none; }
+
+/* the album cover sits over the (stopped) video page, which is hidden outright while the cover shows */
+#fallback { z-index: 1; }
+#stage.fallback-on #yt-wrap { visibility: hidden; }
