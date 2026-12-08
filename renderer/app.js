@@ -767,6 +767,7 @@
 
   function showFallback() {
     if (started || loading) stopVideo();
+    stage.classList.add('cover-fill'); // the album cover always fills the whole window
     stage.classList.remove('loading');
     stage.classList.add('fallback-on', 'has-visual');
     const art = meta.art ? 'url("' + meta.art + '")' : '';

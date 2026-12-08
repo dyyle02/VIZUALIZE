@@ -161,6 +161,9 @@ function judge(v, track, tier) {
     if (track.duration && v.seconds && Math.abs(v.seconds - track.duration) > 90) s -= 2;
     if (vevo) s += 3;
     if (ch.includes(artist)) s += 2;
+    // the artist's own verified channel with just "Artist - Song" as the title, about as long as the song:
+    // that's their music video too, even without "Official" in the name (e.g. "Tiffany Day, glaive - MEANT TO BE")
+    if (s < 3 && ownCh && v.verified && track.duration && v.seconds && Math.abs(v.seconds - track.duration) < 20) s = 3;
     if (s < 3) return null;
     if (track.duration && v.seconds && Math.abs(v.seconds - track.duration) < 40) s += 1;
     if (v.seconds > 900) return null;
