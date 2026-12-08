@@ -335,10 +335,10 @@
     if (!hasSong) VZ.ORDER.forEach((id) => { if (id !== 'viz') p.show[id] = false; });
     if (!meta.date) p.show.date = false;
     if (!track || !track.album) p.show.album = false;
-    if (!lyr.lines.length || stage.classList.contains('loading')) p.show.lyrics = false;
+    // song info, lyrics and the rest keep showing while a video loads or an ad is skipped
+    if (!lyr.lines.length) p.show.lyrics = false;
     p.show.upnext = false; // Windows doesn't share the queue
     if (!(started && visuals[vIndex])) p.show.visual = false;
-    if (!stage.classList.contains('has-visual')) p.show.viz = false;
     stage.classList.toggle('bw', !!p.filters.bw);
     stage.classList.toggle('grain', !!p.filters.grain);
     VZ.setScale(viewScale());
