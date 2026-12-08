@@ -2337,6 +2337,17 @@
 
   // Esc leaves full screen
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') api.win('fullscreen-off'); });
+  // visual page: the arrow keys press the four edge buttons, each pointing its way
+  // (left: change visual, right: next preset, up: stick, down: exit)
+  const ARROWS = { ArrowLeft: '#c-change', ArrowRight: '#c-preset', ArrowUp: '#c-stick', ArrowDown: '#c-exit' };
+  window.addEventListener('keydown', (e) => {
+    if (screen !== 'stage' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || !ARROWS[e.key]) return;
+    const b = $(ARROWS[e.key]);
+    if (!b) return;
+    e.preventDefault();
+    wake(); // the controls show, so you see which button was pressed
+    b.click();
+  });
   // a clicked button lets go of focus, so a key pressed later (space, enter, media keys) can't press it again
   document.addEventListener('click', () => {
     const a = document.activeElement;
