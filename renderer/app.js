@@ -1179,7 +1179,13 @@
     // toolbar style button: the look of the selected group, drawn as a little square
     const sty = styleNow();
     $('#e-style').disabled = !sty;
-    $('#style-tip').textContent = sty ? STYLE_NAME[sty.look] : 'Style';
+    $('#style-tip').textContent = sty ? STYLE_NAME[sty.look] : 'Readability';
+    // style button: how the block is built (lyrics lines or brainrot, timeline length side)
+    const bs = blockStyleNow();
+    $('#e-look').disabled = !bs;
+    $('#e-look svg').innerHTML = LOOK_SVG[bs ? bs.v : 'lines'];
+    $('#look-tip').textContent = bs ? bs.s.name[bs.v] : 'Style';
+    $('#e-look').setAttribute('aria-label', 'Style: ' + (bs ? bs.s.name[bs.v] : 'nothing with styles selected') + '. Click for the next one');
     // hug buttons: does the box hug the text (width / height) or keep a fixed size
     const hs = hugState();
     ['w', 'h'].forEach((ax) => {
@@ -1200,7 +1206,7 @@
     $('#e-group').disabled = !gr;
     $('#group-tip').textContent = gr === 'ungroup' ? 'Ungroup' : 'Group';
     $('#case-tip').textContent = txt ? CASE_NAME[txt.cs] : 'Caps';
-    $('#e-style').setAttribute('aria-label', 'Style: ' + (sty ? STYLE_NAME[sty.look] : 'nothing selected') + '. Click for the next one');
+    $('#e-style').setAttribute('aria-label', 'Readability: ' + (sty ? STYLE_NAME[sty.look] : 'nothing selected') + '. Click for the next one');
     $('#e-preset').setAttribute('aria-label', 'Preset ' + (layout.preset + 1) + ', click for the next one');
     $('#reset-tip').textContent = confirmReset ? 'Are you sure?' : 'Reset';
     $('#reset-tip').classList.toggle('force', confirmReset);
@@ -1599,8 +1605,8 @@
     const p = preset();
     const m = $('#lyric-menu');
     m.innerHTML = '';
-    const cur = p.lyricsBrainrot ? 'brainrot' : p.lyricsLook;
-    [['plain', 'Plain'], ['bg', 'Block'], ['outline', 'Outline'], ['shadow', 'Shadow'], ['brainrot', 'Brainrot']].forEach(([k, label]) => {
+    const cur = p.lyricsLook || 'plain';
+    [['plain', 'Plain'], ['bg', 'Block'], ['outline', 'Outline'], ['shadow', 'Shadow']].forEach(([k, label]) => {
       const b = document.createElement('button');
       b.className = 'check' + (cur === k ? ' on' : '');
       b.setAttribute('role', 'radio');
@@ -1609,8 +1615,7 @@
       b.lastChild.textContent = label;
       b.addEventListener('click', (e) => {
         e.stopPropagation();
-        p.lyricsBrainrot = k === 'brainrot';
-        p.lyricsLook = k === 'brainrot' ? 'plain' : k;
+        p.lyricsLook = k;
         p.lyricsYellow = false;
         saveLayout();
         renderEdit();
@@ -1825,16 +1830,15 @@
       if (d && d.wasSelected && !(clickSnap && clickSnap.id === d.id && Date.now() - clickSnap.t < 600)) clickSnap = { t: Date.now(), id: d.id, state: stateNow() };
       // a plain click on the lyrics opens the lyrics style list
       if (d && d.id === 'lyrics' && d.wasSelected) {
-        // a click on the lyrics steps to the next style
-        const order = ['plain', 'bg', 'outline', 'shadow', 'brainrot'];
-        const cur = p0.lyricsBrainrot ? 'brainrot' : p0.lyricsLook;
+        // a click on the lyrics steps to the next readability (brainrot is under the Style button)
+        const order = ['plain', 'bg', 'outline', 'shadow'];
+        const cur = p0.lyricsLook || 'plain';
         const next = order[(order.indexOf(cur) + 1) % order.length];
-        p0.lyricsBrainrot = next === 'brainrot';
-        p0.lyricsLook = next === 'brainrot' ? 'plain' : next;
+        p0.lyricsLook = next;
         p0.lyricsYellow = false;
         saveLayout();
         const tag = $('#filter-tag');
-        tag.textContent = { plain: 'Plain', bg: 'Block', outline: 'Outline', shadow: 'Shadow', brainrot: 'Brainrot' }[next];
+        tag.textContent = { plain: 'Plain', bg: 'Block', outline: 'Outline', shadow: 'Shadow' }[next];
         tag.style.left = (edPos.lyrics.x + edSize.lyrics.w / 2) + 'px';
         tag.style.top = (edPos.lyrics.y - 28) + 'px';
         tag.classList.add('on');
@@ -1842,7 +1846,7 @@
         tag._t = setTimeout(() => tag.classList.remove('on'), 1200);
       }
       // a click on the song name, artist, album, date or timeline once it's selected steps to its next look:
-      // plain, block, outline, shadow. The timeline then moves its length to the other side and starts again
+      // plain, block, outline, shadow (readability)
       if (d && ['title', 'artist', 'album', 'date', 'timeline'].includes(d.id) && d.wasSelected) {
         const LOOK_ORDER = ['plain', 'bg', 'outline', 'shadow'];
         const LOOK_NAME = { plain: 'Plain', bg: 'Block', outline: 'Outline', shadow: 'Shadow' };
@@ -1850,11 +1854,7 @@
         const cur = p0.looks[d.id] || 'plain';
         const next = LOOK_ORDER[(LOOK_ORDER.indexOf(cur) + 1) % LOOK_ORDER.length];
         p0.looks[d.id] = next;
-        let text = LOOK_NAME[next];
-        if (d.id === 'timeline') {
-          if (next === 'plain') p0.timelineLook = p0.timelineLook === 'left' ? 'right' : 'left';
-          text += ' · length on the ' + (p0.timelineLook === 'left' ? 'left' : 'right');
-        }
+        const text = LOOK_NAME[next]; // the timeline's length side is under the Style button
         saveLayout();
         const tag = $('#filter-tag');
         const id = d.id;
@@ -2181,8 +2181,28 @@
     if (!ids.length) return null;
     const p = preset();
     const k = hoverId && ids.includes(hoverId) ? hoverId : ids[0];
-    const look = k === 'lyrics' ? (p.lyricsBrainrot ? 'brainrot' : p.lyricsLook) : ((p.looks && p.looks[k]) || 'plain');
+    const look = k === 'lyrics' ? (p.lyricsLook || 'plain') : ((p.looks && p.looks[k]) || 'plain');
     return { ids, look };
+  }
+  // ---------- style: how a block itself is built, for the parts that have more than one way
+  // lyrics: lines or brainrot; timeline: the length on the right or the left ----------
+  const BLOCK_STYLES = {
+    lyrics: { order: ['lines', 'brainrot'], name: { lines: 'Lines', brainrot: 'Brainrot' },
+      get: (p) => (p.lyricsBrainrot ? 'brainrot' : 'lines'), set: (p, v) => { p.lyricsBrainrot = v === 'brainrot'; } },
+    timeline: { order: ['right', 'left'], name: { right: 'Length on the right', left: 'Length on the left' },
+      get: (p) => (p.timelineLook === 'left' ? 'left' : 'right'), set: (p, v) => { p.timelineLook = v; } },
+  };
+  const LOOK_SVG = {
+    lines: '<rect x="1" y="3" width="18" height="2"/><rect x="1" y="9" width="12" height="2"/><rect x="1" y="15" width="15" height="2"/>',
+    brainrot: '<rect x="1" y="2" width="18" height="4"/><rect x="1" y="8" width="18" height="4"/><rect x="1" y="14" width="18" height="4"/>',
+    right: '<rect x="1" y="9" width="12" height="2"/><rect x="15" y="7" width="4" height="6"/>',
+    left: '<rect x="1" y="7" width="4" height="6"/><rect x="7" y="9" width="12" height="2"/>',
+  };
+  function blockStyleNow() {
+    const ids = selectedRoots().flatMap((r) => group(r)).filter((k) => BLOCK_STYLES[k]);
+    if (!ids.length) return null;
+    const k = hoverId && ids.includes(hoverId) ? hoverId : ids[0];
+    return { k, s: BLOCK_STYLES[k], v: BLOCK_STYLES[k].get(preset()) };
   }
   // ---------- font (head / body) and caps (ALL CAPS / as written / lowercase) for the selected text ----------
   const CASE_NAME = { upper: 'ALL CAPS', none: 'As written', lower: 'lowercase' };
@@ -2271,14 +2291,25 @@
     const sty = styleNow();
     if (!sty) return;
     const p = preset();
-    // the lyrics on their own also have Brainrot
-    const order = sty.ids.length === 1 && sty.ids[0] === 'lyrics' ? ['plain', 'bg', 'outline', 'shadow', 'brainrot'] : ['plain', 'bg', 'outline', 'shadow'];
+    // readability: what sits behind or around the text so it reads over any picture
+    const order = ['plain', 'bg', 'outline', 'shadow'];
     const next = order[(order.indexOf(sty.look) + 1) % order.length];
     p.looks = p.looks || {};
     sty.ids.forEach((k) => {
-      if (k === 'lyrics') { p.lyricsBrainrot = next === 'brainrot'; p.lyricsLook = next === 'brainrot' ? 'plain' : next; }
+      if (k === 'lyrics') p.lyricsLook = next;
       else p.looks[k] = next;
     });
+    saveLayout();
+    renderEdit();
+  });
+  $('#e-look').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const b = blockStyleNow();
+    if (!b) return;
+    const p = preset();
+    const next = b.s.order[(b.s.order.indexOf(b.v) + 1) % b.s.order.length];
+    // every selected part of the same kind changes together
+    selectedRoots().flatMap((r) => group(r)).filter((k) => k === b.k).length && b.s.set(p, next);
     saveLayout();
     renderEdit();
   });
