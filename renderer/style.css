@@ -366,3 +366,6 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 /* the album cover sits over the (stopped) video page, which is hidden outright while the cover shows */
 #fallback { z-index: 1; }
 #stage.fallback-on #yt-wrap { visibility: hidden; }
+
+/* the YouTube sign-in row sits under the apps, a little apart */
+#media-panel .yt-account { margin-top: 10px; }

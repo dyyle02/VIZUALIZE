@@ -33,6 +33,24 @@ The app isn't signed, so the first time Windows may say **"Windows protected you
 
 Windows only.
 
+## No ads (optional): sign in with YouTube Premium
+
+VIZUALIZE plays videos from YouTube, so without Premium you may see ads. The app hides and skips them as best it can, but with a YouTube Premium account there are none at all.
+
+1. On the start page, open the **Media picker**.
+2. Click **Sign in to YouTube Premium (no ads)**.
+3. Sign in on Google's own sign-in page in the window that opens. It closes by itself once you're signed in.
+
+To sign out, open the Media picker again and click **YouTube signed in (click to sign out)**.
+
+**Your account and history stay yours:**
+- You sign in on Google's page. VIZUALIZE never sees, saves or sends your password.
+- Videos VIZUALIZE plays are **not added to your YouTube watch history**, so your recommendations aren't changed. The app blocks the reports YouTube uses to build your history.
+- Searches VIZUALIZE does to find videos aren't made with your account, so they don't show up in your search history either.
+- The sign-in is kept only on your computer, in the app's own storage, separate from your browser.
+
+Google sometimes refuses sign-ins from apps it doesn't recognize. If the sign-in page says the browser isn't secure, the app still works, just with ads.
+
 ## Run from source
 
 Needs [Node.js](https://nodejs.org).

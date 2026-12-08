@@ -270,7 +270,13 @@ async function createWindow() {
   });
   // no ad blocking (it stopped videos loading); thumbnails and channel pictures are never shown, so skipping them
   // just makes the hidden page load faster. Ads that play are covered and skipped by the visual page
-  session.fromPartition('persist:youtube').webRequest.onBeforeRequest({ urls: ['*://i.ytimg.com/*', '*://yt3.ggpht.com/*'] }, (_d, cb) => cb({ cancel: true }));
+  // also: videos played here never go into the YouTube account's watch history (when signed in with Premium),
+  // since the reports YouTube uses to build the history are never sent
+  session.fromPartition('persist:youtube').webRequest.onBeforeRequest({ urls: [
+    '*://i.ytimg.com/*', '*://yt3.ggpht.com/*',
+    '*://www.youtube.com/api/stats/watchtime*', '*://www.youtube.com/api/stats/playback*',
+    '*://s.youtube.com/api/stats/watchtime*', '*://s.youtube.com/api/stats/playback*',
+  ] }, (_d, cb) => cb({ cancel: true }));
   win.webContents.on('did-attach-webview', (_e, guest) => {
     guest.setAudioMuted(true);
     guest.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -413,6 +419,43 @@ ipcMain.handle('media', (_e, action, appId) => {
   try { mediaCtl.stdin.write((action === 'play' ? 'play' : 'pause') + ' ' + (appId || '') + '\n'); } catch { return false; }
   return true;
 });
+// ---------- YouTube account (optional) ----------
+// signing in with a YouTube Premium account means no ads. It happens on Google's own sign-in page, in a window
+// that shares the hidden YouTube page's storage; VIZUALIZE never sees or stores the password
+const ytSession = () => session.fromPartition('persist:youtube');
+const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+async function ytSignedIn() {
+  try {
+    const c = await ytSession().cookies.get({ domain: '.youtube.com' });
+    return c.some((k) => k.name === 'LOGIN_INFO' || k.name === 'SAPISID' || k.name === '__Secure-3PAPISID');
+  } catch { return false; }
+}
+ipcMain.handle('youtube-status', () => ytSignedIn());
+ipcMain.handle('youtube-signout', async () => {
+  try { await ytSession().clearStorageData({ storages: ['cookies', 'localstorage', 'indexdb'] }); } catch { /* ignore */ }
+  log('signed out of YouTube');
+  return false;
+});
+let signinWin = null;
+ipcMain.handle('youtube-signin', () => new Promise((resolve) => {
+  if (signinWin && !signinWin.isDestroyed()) { signinWin.focus(); return resolve(false); }
+  signinWin = new BrowserWindow({
+    width: 480, height: 720, title: 'Sign in to YouTube', autoHideMenuBar: true, parent: win || undefined,
+    webPreferences: { partition: 'persist:youtube', contextIsolation: true, nodeIntegration: false },
+  });
+  signinWin.webContents.setUserAgent(CHROME_UA);
+  signinWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  const done = async () => {
+    const ok = await ytSignedIn();
+    if (ok) { log('signed in to YouTube'); if (signinWin && !signinWin.isDestroyed()) signinWin.close(); }
+    return ok;
+  };
+  // back on YouTube after signing in: finished
+  signinWin.webContents.on('did-navigate', async (_e, url) => { if (/^https:\/\/www\.youtube\.com\//.test(url)) await done(); });
+  signinWin.on('closed', async () => { signinWin = null; resolve(await ytSignedIn()); });
+  signinWin.loadURL('https://accounts.google.com/ServiceLogin?service=youtube&continue=' + encodeURIComponent('https://www.youtube.com/'));
+}));
+
 ipcMain.handle('win', (_e, action) => {
   if (!win) return null;
   if (action === 'quit') app.quit();

@@ -201,7 +201,6 @@
       p.className = 'empty';
       p.textContent = 'Nothing is playing right now';
       panel.appendChild(p);
-      return;
     }
     rows.forEach((r) => {
       const b = document.createElement('button');
@@ -218,7 +217,22 @@
       });
       panel.appendChild(b);
     });
+    // optional: sign in with YouTube Premium for no ads (on Google's own page; signing out clears it)
+    const yt = document.createElement('button');
+    yt.className = 'check yt-account' + (ytSigned ? ' on' : '');
+    yt.setAttribute('role', 'checkbox');
+    yt.setAttribute('aria-checked', String(ytSigned));
+    yt.innerHTML = '<span class="box"></span><span></span>';
+    yt.lastChild.textContent = ytSigned ? 'YouTube signed in (click to sign out)' : 'Sign in to YouTube Premium (no ads)';
+    yt.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      ytSigned = ytSigned ? await api.youtubeSignout() : await api.youtubeSignin();
+      renderPicker();
+    });
+    panel.appendChild(yt);
   }
+  let ytSigned = false;
+  if (api.youtubeStatus) api.youtubeStatus().then((s) => { ytSigned = !!s; renderPicker(); }).catch(() => {});
 
   // ======================================================================
   // media: what is playing
