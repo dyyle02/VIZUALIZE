@@ -136,8 +136,8 @@ body.screen-start #start, body.screen-stage #stage, body.screen-edit #edit { dis
   0 calc(1.5px * var(--k)) 0 #000, calc(-1.5px * var(--k)) 0 0 #000, calc(1.5px * var(--k)) 0 0 #000; }
 #edit .part.yellow .lyrics .now span { color: #ffd400; }
 /* lyrics move up at a steady speed when the line changes */
-.part .viz { display: flex; align-items: flex-end; gap: calc(4px * var(--k)); padding: 2px 0; }
-.part .viz .vc { display: flex; flex-direction: column-reverse; gap: calc(4px * var(--k)); }
+.part .viz { display: flex; align-items: flex-end; gap: 1px; padding: 2px 0; } /* 1px between the squares */
+.part .viz .vc { display: flex; flex-direction: column-reverse; gap: 1px; }
 .part .viz .vc span { display: block; width: calc(10px * var(--k)); height: calc(10px * var(--k)); background: var(--ink); }
 .part.a-left .col, .part.a-left .lyr-track { align-items: flex-start; text-align: left; }
 .part.a-center .col, .part.a-center .lyr-track { align-items: center; text-align: center; }
