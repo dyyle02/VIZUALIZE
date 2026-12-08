@@ -369,3 +369,5 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 
 /* the YouTube sign-in row sits under the apps, a little apart */
 #media-panel .yt-account { margin-top: 10px; }
+/* the video and the cover stay underneath everything else on the page (song info, lyrics, controls) */
+#visual { z-index: 0; }
