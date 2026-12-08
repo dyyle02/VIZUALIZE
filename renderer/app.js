@@ -814,15 +814,18 @@
     vidPlay();
   }
 
-  // keep music videos in time with the song
-  setInterval(() => {
-    if (!inStage || frozen || !started || userPaused || srcPaused || !last || last.ad || last.paused) return;
+  // keep music videos and visualizers in time with the song: every 5 seconds, check where the video is
+  // against where the song is, and jump it back in line when they drift more than 0.75 seconds apart
+  setInterval(async () => {
+    if (!inStage || frozen || !started || userPaused || srcPaused || inAd) return;
     const v = visuals[vIndex];
     if (!v || !v.sync) return;
+    const s = await run(PROBE);
+    if (!s || s.none || s.ad || s.paused || !(s.url || '').includes(v.id)) return;
     const p = songPos();
-    if (p === null || (last.d && p > last.d)) return;
-    if (Math.abs(last.t - p) > 2.5) vidSeek(p + 0.3);
-  }, 4000);
+    if (p === null || (s.d && p > s.d)) return;
+    if (Math.abs(s.t - p) > 0.75) vidSeek(p + 0.15);
+  }, 5000);
 
   // progress bar + lyrics
   setInterval(() => {
