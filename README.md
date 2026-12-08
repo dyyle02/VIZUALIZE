@@ -27,7 +27,7 @@ Videos are muted and kept in sync with the song. Press **Change visual** to step
 
 ## Download
 
-Get the latest version from [Releases](../../releases): download the zip, unzip it, and run `VIZUALIZE.exe`.
+Get the newest version from [Releases](../../releases/latest): download **VIZUALIZE-windows.zip**, unzip it, and run `VIZUALIZE.exe`. A new build is made automatically every time the code changes.
 
 The app isn't signed, so the first time Windows may say **"Windows protected your PC"**. Click **More info**, then **Run anyway**.
 

@@ -1,0 +1,46 @@
+# Every push to main builds the Windows app and puts it on the "Latest build" release,
+# so any computer can grab the newest VIZUALIZE-windows.zip from the Releases page.
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run package
+      - name: Zip the app
+        run: |
+          cd dist
+          rm -rf VIZUALIZE
+          mv VIZUALIZE-win32-x64 VIZUALIZE
+          zip -qr -9 ../VIZUALIZE-windows.zip VIZUALIZE
+      - name: Publish to the "Latest build" release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest VIZUALIZE-windows.zip \
+            --title "Latest build" \
+            --latest \
+            --notes "The newest VIZUALIZE, built from the latest code (${GITHUB_SHA::7}).
+
+          Download **VIZUALIZE-windows.zip**, unzip it, and run \`VIZUALIZE.exe\`. Windows only.
+
+          The first time, Windows may say \"Windows protected your PC\": click **More info**, then **Run anyway**."
