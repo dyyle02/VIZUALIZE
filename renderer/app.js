@@ -578,13 +578,25 @@
     const box = stageParts.lyrics.querySelector('.lyrics');
     // the lyrics area always shows four lyric lines: when one wraps onto a second line the area grows to fit it
     const normalH = parseFloat(getComputedStyle(box).fontSize) * 1.2;
-    // a box set in the edit page decides how many lyric lines show (its height in plain lines); otherwise four.
-    // That number never changes: a lyric too long for one row wraps and the area grows to fit it
     const pb = preset().box && preset().box.lyrics;
-    const n = pb && pb.h ? Math.max(1, Math.round((pb.h * window.innerHeight) / normalH)) : 4;
-    // rows past the ones that can show (plus the one sliding in) are left out, so they don't widen the area
-    lyrRows.forEach((r, j) => { const d = j <= n ? '' : 'none'; if (r.style.display !== d) r.style.display = d; });
-    const fourH = Math.max(n * normalH, lyrRows.slice(0, n).reduce((sum, r) => sum + r.offsetHeight, 0));
+    let fourH;
+    if (pb && pb.h) {
+      // fixed height: the area stays exactly that tall and shows only the lines that fit whole inside it
+      // (a long lyric that wraps takes up more room, so fewer lines show)
+      fourH = pb.h * window.innerHeight;
+      let used = 0, fit = 0;
+      lyrRows.forEach((r, j) => {
+        const d = used <= fourH + 0.5 || j <= fit + 1 ? '' : 'none'; // the ones that fit, plus the one sliding in
+        if (r.style.display !== d) r.style.display = d;
+        if (d === '') { used += r.offsetHeight || normalH; if (used <= fourH + 0.5) fit = j; }
+      });
+    } else {
+      // hug height: always four lyric lines; one too long for a row wraps and the area grows to fit it
+      const n = 4;
+      // rows past the ones that can show (plus the one sliding in) are left out, so they don't widen the area
+      lyrRows.forEach((r, j) => { const d = j <= n ? '' : 'none'; if (r.style.display !== d) r.style.display = d; });
+      fourH = Math.max(n * normalH, lyrRows.slice(0, n).reduce((sum, r) => sum + r.offsetHeight, 0));
+    }
     if (!preset().lyricsBrainrot) box.style.height = fourH + 'px'; else box.style.height = '';
     // the lyrics grew or shrank (a wrapped line came or went): place everything again, so they grow from their spot
     const hNow = preset().lyricsBrainrot ? -1 : Math.round(fourH);
