@@ -320,10 +320,10 @@
 
   // how big the window is next to the full screen: parts shrink and grow with it, so a layout looks the same in a window
   function viewScale() {
-    if (typeof WW === 'function') return 1; // the design canvas board is always shown at full size
-    const sw = (window.screen && window.screen.width) || window.innerWidth;
-    const sh = (window.screen && window.screen.height) || window.innerHeight;
-    return Math.min(1, window.innerWidth / sw, window.innerHeight / sh);
+    // everything is sized for a 1280 x 720 window (1x) and grows or shrinks with the window, so a layout looks the
+    // same at any size: twice as big at 2560 x 1440. Whichever of width or height is tighter decides
+    if (typeof WW === 'function') return 1; // the design canvas board is 1280 x 720
+    return Math.min(window.innerWidth / 1280, window.innerHeight / 720);
   }
 
   // which parts show, how they look, and where they sit
@@ -488,7 +488,8 @@
     const p = songPos();
     if (p === null) return 0;
     let i = -1;
-    for (let k = 0; k < lyr.lines.length; k++) { if (lyr.lines[k].t <= p + 0.25) i = k; else break; }
+    // a line changes right when it's sung (not early)
+    for (let k = 0; k < lyr.lines.length; k++) { if (lyr.lines[k].t <= p) i = k; else break; }
     return i;
   }
   function lineAt(i) {
@@ -550,14 +551,14 @@
   function brainrotFrame(k) {
     const full = lyrIndex < 0 ? '...' : lineAt(lyrIndex);
     const words = full.split(/\s+/).filter(Boolean);
-    // words come in at singing speed (about 3 a second, a beat early so it never lags),
-    // not spread over the whole gap, so the full line then stays up until the next one
+    // words come in about as fast as they're sung (a word every quarter second or so, longer words a bit slower),
+    // never faster than the line itself, so the full line then stays up until the next one
     let n = words.length;
     const a = lyr.lines[lyrIndex], b = lyr.lines[lyrIndex + 1], p = songPos();
     if (lyr.synced && a && p !== null) {
       const gap = b ? b.t - a.t : 4;
-      const sing = Math.min(gap * 0.7, words.reduce((s, w) => s + 0.18 + w.length * 0.03, 0));
-      const t = p + 0.25 - a.t;
+      const sing = Math.min(gap * 0.85, words.reduce((s, w) => s + 0.22 + w.length * 0.04, 0));
+      const t = p - a.t;
       n = Math.max(1, Math.min(words.length, Math.ceil(words.length * (sing > 0 ? t / sing : 1))));
     }
     const shown = words.slice(0, n).join(' ');
