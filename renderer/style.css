@@ -352,3 +352,22 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 .efit { border: 1px solid #fff; pointer-events: none; z-index: 4; }
 .efit-h { position: absolute; top: 0; bottom: 0; width: 10px; cursor: ew-resize; pointer-events: auto; touch-action: none; }
 .eglyph.small { font-size: 13px; font-weight: 600; }
+/* labels as tall as the squares (20px); the highlight buttons' labels sit under them, on the bottom row with Exit */
+#edit .ctl .tip { font-size: 20px; line-height: 20px; }
+.ctip { top: 20px; bottom: auto; font-size: 20px; line-height: 20px; }
+.egap { width: 20px; height: 20px; flex: none; background: none; }
+.erow { background: none; }
+.erow .ebtn, .erow .esize { background: conic-gradient(transparent 0 25%, #000 0 100%) 0 0 / 2px 2px, rgba(0,0,0,0.6); }
+
+/* grain that moves like static: the noise jumps to a new place about 12 times a second, so it reads as grain
+   in the picture itself rather than a still filter laid over it */
+#grain, #edit-grain { inset: -120px; animation: grain-static 0.5s steps(1) infinite; }
+@keyframes grain-static {
+  0% { transform: translate(0, 0); }
+  16% { transform: translate(-37px, 23px); }
+  33% { transform: translate(51px, -44px); }
+  50% { transform: translate(-63px, -17px); }
+  66% { transform: translate(29px, 58px); }
+  83% { transform: translate(-12px, -71px); }
+  100% { transform: translate(0, 0); }
+}

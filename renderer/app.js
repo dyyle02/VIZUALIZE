@@ -1256,10 +1256,12 @@
   // ---------- drawing the edit page ----------
   const MESH_GREY = 'repeating-conic-gradient(#6b6b6b 0 25%, transparent 0 50%) 0 0 / 2px 2px';
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const svgBars = (horiz, on) => '<svg viewBox="0 0 20 20" width="20" height="20" shape-rendering="crispEdges" aria-hidden="true">'
+  // three bars the same size (6 x 20 px, 1px apart); the one for the current align is filled, the others are 1px outlines
+  const svgBars = (horiz, on) => '<svg viewBox="0 0 20 20" width="20" height="20" fill="#fff" shape-rendering="crispEdges" aria-hidden="true">'
     + [0, 1, 2].map((j) => {
-      const [x, y, w, h] = horiz ? [1.5 + j * 7, 1.5, 3, 17] : [1.5, 1.5 + j * 7, 17, 3];
-      return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" stroke="#fff" stroke-width="1" fill="' + (j === on ? '#fff' : 'none') + '"/>';
+      const [x, y, w, h] = horiz ? [j * 7, 0, 6, 20] : [0, j * 7, 20, 6];
+      const outer = 'M' + x + ' ' + y + 'H' + (x + w) + 'V' + (y + h) + 'H' + x + 'Z';
+      return '<path fill-rule="evenodd" d="' + outer + (j === on ? '' : ' M' + (x + 1) + ' ' + (y + 1) + 'V' + (y + h - 1) + 'H' + (x + w - 1) + 'V' + (y + 1) + 'Z') + '"/>';
     }).join('') + '</svg>';
   const SV = '<svg viewBox="0 0 20 20" width="20" height="20" fill="#fff" shape-rendering="crispEdges" aria-hidden="true">';
   const ICON = {
@@ -1342,38 +1344,42 @@
     if (sel && !d) {
       const o = VZ.opt(p, sel);
       const allText = L.size > 0 && [...L].every(isText), hasLyrics = L.has('lyrics');
-      let y1 = sp[2].y;
-      for (let k = 0; k < 30 && hits(80, y1, 440, G); k++) y1 -= G;
+      const main = [], extra = [];
       const wIcon = '<span class="eglyph" style="font-weight: ' + ({ Light: 400, Regular: 500, Bold: 700 })[o.weight || 'Bold'] + '">B</span>';
       const bd = { Nothing: 'border: 1px dashed #fff', 'Black box': 'background: #000; border: 1px solid #fff', 'Mesh box': 'background: repeating-conic-gradient(#fff 0 25%, transparent 0 50%) 0 0 / 2px 2px', Shadow: 'border: 1px solid #fff; box-shadow: inset 6px 6px 0 #000' }[o.backdrop];
       const lo = VZ.opt(p, 'lyrics');
       const bars = { '1 line': [2], '3 lines': [1, 2, 3], 'All lines': [0, 1, 2, 3, 4], Brainrot: [] }[lo.lstyle];
       const lIcon = SV + [0, 1, 2, 3, 4].map((j) => (bars.includes(j) ? '<rect x="1" y="' + (1 + 4 * j) + '" width="18" height="2"/>' : '')).join('') + (lo.lstyle === 'Brainrot' ? '<rect x="1" y="3" width="18" height="14"/>' : '') + '</svg>';
-      html += row(80, y1, btn('halign', 'Horizontal align: ' + o.align, svgBars(true, VZ.H_ALIGNS.indexOf(o.align)), 'Horizontal align: ' + { left: 'Left', center: 'Centre', right: 'Right' }[o.align])
-        + btn('valign', 'Vertical align: ' + o.valign, svgBars(false, VZ.V_ALIGNS.indexOf(o.valign)), 'Vertical align: ' + { top: 'Top', middle: 'Middle', bottom: 'Bottom' }[o.valign]));
-      html += row(140, y1, btn('smaller', 'Smaller', ICON.smaller, 'Smaller') + '<span class="esize">' + Math.round(o.size * 100) + '%</span>' + btn('bigger', 'Bigger', ICON.bigger, 'Bigger'));
-      html += row(240, y1, btn('colour', 'Font colour: ' + o.colour, '<span class="eicon" style="background: ' + SWATCH[o.colour] + '"></span>', 'Colour: ' + o.colour));
-      // text buttons, only for text blocks: font, weight, caps, and fill / fit (that one for a single block)
+      main.push(btn('halign', 'Horizontal align: ' + o.align, svgBars(true, VZ.H_ALIGNS.indexOf(o.align)), 'Horizontal align: ' + { left: 'Left', center: 'Centre', right: 'Right' }[o.align]));
+      main.push(btn('valign', 'Vertical align: ' + o.valign, svgBars(false, VZ.V_ALIGNS.indexOf(o.valign)), 'Vertical align: ' + { top: 'Top', middle: 'Middle', bottom: 'Bottom' }[o.valign]));
+      main.push(btn('smaller', 'Smaller', ICON.smaller, 'Smaller') + '<span class="esize">' + Math.round(o.size * 100) + '%</span>' + btn('bigger', 'Bigger', ICON.bigger, 'Bigger'));
+      main.push(btn('colour', 'Font colour: ' + o.colour, '<span class="eicon" style="background: ' + SWATCH[o.colour] + '"></span>', 'Colour: ' + o.colour));
+      main.push(btn('backdrop', 'Backdrop: ' + o.backdrop, '<span class="eicon" style="' + bd + '"></span>', 'Backdrop: ' + o.backdrop));
+      // only for text blocks: font, weight, caps, and fill / fit (that one for a single block)
       if (allText) {
-        html += row(280, y1, btn('font', 'Font: ' + o.font, '<span class="eglyph" style="' + FONT_CSS[o.font] + '">Aa</span>', 'Font: ' + o.font + ' · ' + { Head: 'display', 'Sub head': 'mono', Body: 'sans serif' }[o.font]));
-        html += row(320, y1, btn('weight', 'Font weight: ' + (o.weight || 'Bold'), wIcon, 'Weight: ' + (o.weight || 'Bold')));
-        html += row(360, y1, btn('caps', 'Caps: ' + o.caps, '<span class="eglyph small">' + { 'No caps': 'aa', 'First letter': 'Aa', 'All caps': 'AA' }[o.caps] + '</span>', 'Caps: ' + o.caps));
-        if (L.size === 1 && sel !== 'timeline') html += row(400, y1, btn('wrap', 'Text: ' + o.wrap, o.wrap === 'Fit' ? ICON.fit : ICON.fill, o.wrap === 'Fit' ? 'Fit: drag the box to set its width' : 'Fill: one line until the edge'));
+        extra.push(btn('font', 'Font: ' + o.font, '<span class="eglyph" style="' + FONT_CSS[o.font] + '">Aa</span>', 'Font: ' + o.font + ' · ' + { Head: 'display', 'Sub head': 'mono', Body: 'sans serif' }[o.font]));
+        extra.push(btn('weight', 'Font weight: ' + (o.weight || 'Bold'), wIcon, 'Weight: ' + (o.weight || 'Bold')));
+        extra.push(btn('caps', 'Caps: ' + o.caps, '<span class="eglyph small">' + { 'No caps': 'aa', 'First letter': 'Aa', 'All caps': 'AA' }[o.caps] + '</span>', 'Caps: ' + o.caps));
+        if (L.size === 1 && sel !== 'timeline') extra.push(btn('wrap', 'Text: ' + o.wrap, o.wrap === 'Fit' ? ICON.fit : ICON.fill, o.wrap === 'Fit' ? 'Fit: drag the box to set its width' : 'Fill: one line until the edge'));
       }
-      html += row(440, y1, btn('backdrop', 'Backdrop: ' + o.backdrop, '<span class="eicon" style="' + bd + '"></span>', 'Backdrop: ' + o.backdrop));
-      if (hasLyrics) html += row(480, y1, btn('lstyle', 'Lyrics style: ' + lo.lstyle, lIcon, 'Style: ' + lo.lstyle));
+      // only for the lyrics: how many lines, or brainrot
+      if (hasLyrics) extra.push(btn('lstyle', 'Lyrics style: ' + lo.lstyle, lIcon, 'Style: ' + lo.lstyle));
+      const x1 = sp[2].x + G, w1 = (8 + (extra.length ? 1 + extra.length : 0)) * G;
+      let y1 = sp[2].y + G;
+      for (let k = 0; k < 30 && hits(x1, y1, w1, G); k++) y1 -= G;
+      html += row(x1, y1, main.join('') + (extra.length ? '<span class="egap"></span>' + extra.join('') : ''));
       // Fit: the box the text wraps inside, with its sides to drag
       if (L.size === 1 && o.wrap === 'Fit' && isText(sel) && sel !== 'timeline' && laid.pos[sel]) {
         const q = laid.pos[sel], el = parts[sel];
         html += '<div class="efit" style="left: ' + Math.round(q.x) + 'px; top: ' + Math.round(q.y) + 'px; width: ' + el.offsetWidth + 'px; height: ' + el.offsetHeight + 'px">'
           + '<span class="efit-h" data-fit="l" style="left: -5px"></span><span class="efit-h" data-fit="r" style="right: -5px"></span></div>';
       }
-      // the background buttons, right of the bottom-middle spot: filter, undo, redo
-      let y2 = sp[5].y;
-      for (let k = 0; k < 30 && hits(sp[5].x + 40, y2, 80, G); k++) y2 -= G;
+      // the background buttons, one cell right of and below the bottom-middle spot: filter, undo, redo
+      const x2 = sp[5].x + G;
+      let y2 = sp[5].y + G;
+      for (let k = 0; k < 30 && hits(x2, y2, 3 * G, G); k++) y2 -= G;
       const fIcon = '<span class="eicon" style="' + ({ Nothing: 'border: 1px dashed #fff', Grain: 'background: repeating-conic-gradient(#fff 0 25%, transparent 0 50%) 0 0 / 4px 4px', Mono: 'background: linear-gradient(90deg, #fff 50%, #6b6b6b 50%)', 'Grain/mono': 'background: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 4px 4px, linear-gradient(90deg, #fff 50%, #6b6b6b 50%)' })[p.filter] + '"></span>';
-      html += row(sp[5].x + 40, y2, btn('filter', 'Filter: ' + p.filter, fIcon, 'Filter: ' + p.filter));
-      html += row(sp[5].x + 80, y2, btn('undo', 'Undo', ICON.undo, 'Undo') + btn('redo', 'Redo', ICON.redo, 'Redo'));
+      html += row(x2, y2, btn('filter', 'Filter: ' + p.filter, fIcon, 'Filter: ' + p.filter) + btn('undo', 'Undo', ICON.undo, 'Undo') + btn('redo', 'Redo', ICON.redo, 'Redo'));
     }
     // the Add/Remove list: every block there is, by kind; red when it's on screen
     if (ed.addOpen) {
