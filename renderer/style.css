@@ -398,3 +398,17 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 /* minimize / maximize / close: their name under them while the mouse is on them */
 .win-btn .wtip { top: 20px; right: 0; left: auto; background: none; font-size: 20px; line-height: 20px; opacity: 0 !important; }
 .win-btn:hover > .wtip, .win-btn:focus-visible > .wtip { opacity: 1 !important; }
+
+/* labels half as tall as the squares (10px), sitting along the bottom edge of their square */
+#edit .ctl .tip { font-size: 10px; line-height: 10px; }
+#edit .tip.t-side { top: auto; bottom: 10px; transform: none; }
+#edit .tip.t-left { top: auto; bottom: 10px; transform: none; }
+#edit .tip.t-up { left: 20px; transform: rotate(180deg); }
+#edit .tip.t-down { left: 10px; transform: none; }
+.ctip { font-size: 10px; line-height: 10px; }
+#start .tip { font-size: 10px; line-height: 10px; }
+#start .tip-right, #start .tip-left { top: auto; bottom: calc(50% - 10px); transform: none; }
+.check { align-items: flex-end; font-size: 10px; line-height: 10px; }
+#media-panel .empty { font-size: 10px; line-height: 10px; }
+.eitem { align-items: flex-end; font-size: 10px; line-height: 10px; }
+.win-btn .wtip { font-size: 10px; line-height: 10px; }
