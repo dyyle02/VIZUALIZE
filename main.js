@@ -242,9 +242,16 @@ async function createWindow() {
       .then((s) => cb(s.length ? { video: s[0], audio: 'loopback' } : {}))
       .catch(() => cb({}));
   });
+  // the window opens where it was last (on whichever screen), as long as that screen is still connected
+  const saved = settings.win && settings.win.bounds;
+  const onScreen = saved && screen.getAllDisplays().some((d) => {
+    const a = d.workArea;
+    return saved.x < a.x + a.width - 40 && saved.x + saved.width > a.x + 40 && saved.y < a.y + a.height - 40 && saved.y + 20 > a.y;
+  });
   win = new BrowserWindow({
-    width: 1280,
-    height: 720,
+    width: onScreen ? saved.width : 1280,
+    height: onScreen ? saved.height : 720,
+    ...(onScreen ? { x: saved.x, y: saved.y } : {}),
     minWidth: 320,
     minHeight: 180,
     frame: false,
@@ -302,16 +309,31 @@ async function createWindow() {
     } catch { /* frame gone */ }
   });
   win.once('ready-to-show', () => {
-    // after Ctrl+R: the window comes back the same size and place (full screen / maximized too)
+    // full screen or maximized like it was last (after Ctrl+R, or the last time the app was closed), on the same screen
     const w = (process.argv.find((a) => a.startsWith('--resume-win=')) || '').slice('--resume-win='.length);
+    let mode = onScreen ? settings.win.mode : null;
     try {
-      const [mode, x, y, ww, hh] = w.split(',');
-      if (mode === 'full') win.setFullScreen(true);
-      else if (mode === 'max') win.maximize();
-      else if (mode === 'win' && +ww > 0) win.setBounds({ x: +x, y: +y, width: +ww, height: +hh });
+      const [m, x, y, ww, hh] = w.split(',');
+      if (m) {
+        mode = m;
+        if (+ww > 0) win.setBounds({ x: +x, y: +y, width: +ww, height: +hh });
+      }
     } catch { /* first open */ }
+    if (mode === 'full') win.setFullScreen(true);
+    else if (mode === 'max') win.maximize();
     win.show();
   });
+  // remember where the window is (its screen, place and size, and whether it's maximized or full screen)
+  let winTimer = null;
+  const keepWin = () => {
+    clearTimeout(winTimer);
+    winTimer = setTimeout(() => {
+      if (!win || win.isDestroyed() || win.isMinimized()) return;
+      settings.win = { bounds: win.getNormalBounds(), mode: win.isFullScreen() ? 'full' : win.isMaximized() ? 'max' : 'win' };
+      saveSettings();
+    }, 500);
+  };
+  ['move', 'resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen'].forEach((ev) => win.on(ev, keepWin));
   win.on('enter-full-screen', () => send('fullscreen', true));
   win.on('leave-full-screen', () => { send('fullscreen', false); if (pullOut) pullOut(); });
   // dragging the window to the top of the screen (Windows snap) goes full screen, over the taskbar
