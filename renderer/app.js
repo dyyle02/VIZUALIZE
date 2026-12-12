@@ -576,6 +576,17 @@
     requestAnimationFrame(lyricsFrame);
     if (!inStage || frozen || !lyr.lines.length) return;
     renderLyrics(false);
+    // once the line being sung is done (its words have had time to be sung, or the next line is about to start),
+    // it turns grey like the lines already sung, until the next line comes in
+    const la = lyr.lines[lyrIndex], lb = lyr.lines[lyrIndex + 1], lp = songPos();
+    let over = false;
+    if (lyr.synced && la && lp !== null) {
+      const words = (la.text || '').split(/\s+/).filter(Boolean).length;
+      const end = Math.min(lb ? lb.t : Infinity, la.t + 1.2 + words * 0.4);
+      over = lp >= end;
+    }
+    const nowRow = lyrRows[lyrBefore];
+    if (nowRow && nowRow.classList.contains('past') !== over) nowRow.classList.toggle('past', over);
     const k = lyricsProgress();
     // when the line changes, everything glides up one row smoothly (eases out over 0.45 s)
     const t = Math.min(1, (performance.now() - slideAt) / 450);

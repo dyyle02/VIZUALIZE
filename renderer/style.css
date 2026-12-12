@@ -452,3 +452,8 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 #stage.grain.has-visual #grain { animation: grain-static 0.5s steps(1) infinite; }
 #edit-grain { animation: none; }
 #edit.f-grain #edit-grain { animation: grain-static 0.5s steps(1) infinite; }
+/* the shadow backdrop: a drop shadow 4px down and 4px right, not a glow */
+.part.look-shadow .title, .part.look-shadow .muted, .part.look-shadow .lyrics span, .part.brainrot.look-shadow .lyrics .rot { text-shadow: 4px 4px 3px rgba(0,0,0,0.75) !important; }
+.part.bd-shadow { filter: drop-shadow(4px 4px 3px rgba(0,0,0,0.75)) !important; }
+/* the line being sung goes grey once it's done */
+.part .lyrics .lyr-track p { transition: opacity 0.3s; }
