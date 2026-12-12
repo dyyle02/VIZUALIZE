@@ -146,7 +146,9 @@ function judge(v, track, tier) {
   const before = song && t.includes(song) ? t.slice(0, t.indexOf(song)) : '';
   const chName = ch.replace(/ ?(official|vevo|music)$/, '').trim();
   const ownCh = vevo || ch.includes(artist) || ch.replace(/ /g, '').includes(artist.replace(/ /g, ''))
-    || (chName.length >= 3 && (' ' + before + ' ').includes(' ' + chName + ' '));
+    || (chName.length >= 3 && (' ' + before + ' ').includes(' ' + chName + ' '))
+    // a channel named by what the artist's initials stand for (Dream Perfect Regime for DPR LIVE)
+    || (ch.split(' ').length >= 2 && ch.split(' ').map((w) => w[0]).join('') === artist.split(' ')[0]);
   if (tier === 'video') {
     if (!sm || !am || isJunk) return null;
     // official only: a re-upload by someone else can be called "Official Music Video" too, so it has to come
@@ -155,7 +157,7 @@ function judge(v, track, tier) {
     // whole words only: "live" must not catch names like glaive
     if (/visuali[sz]er|\baudio\b|\blive\b|performance|session|behind the scenes/.test(t)) return null;
     let s = 0;
-    if (/official (music )?video|music video|official mv|\bmv\b|official film/.test(t)) s += 4;
+    if (/official (music )?video|music video|official mv|\bmv\b|\bm v\b|official film/.test(t)) s += 4;
     if (/official/.test(t)) s += 1;
     // the real MV is about as long as the song; a long compilation or a short clip isn't it
     if (track.duration && v.seconds && Math.abs(v.seconds - track.duration) > 90) s -= 2;
@@ -163,7 +165,9 @@ function judge(v, track, tier) {
     if (ch.includes(artist)) s += 2;
     // the artist's own verified channel with just "Artist - Song" as the title, about as long as the song:
     // that's their music video too, even without "Official" in the name (e.g. "Tiffany Day, glaive - MEANT TO BE")
-    if (s < 3 && ownCh && v.verified && track.duration && v.seconds && Math.abs(v.seconds - track.duration) < 20) s = 3;
+    // (the artist's name has to be in the title: a title that's only the song name is YouTube's auto-made "art track",
+    // just the album cover on screen, so it isn't a visual at all)
+    if (s < 3 && ownCh && v.verified && t.includes(artist) && track.duration && v.seconds && Math.abs(v.seconds - track.duration) < 20) s = 3;
     if (s < 3) return null;
     if (track.duration && v.seconds && Math.abs(v.seconds - track.duration) < 40) s += 1;
     if (v.seconds > 900) return null;

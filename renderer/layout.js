@@ -349,7 +349,12 @@
         if (bx && bx.w > 0 && k !== 'timeline') { optOut[k].wrap = 'Fit'; optOut[k].fitW = Math.round(bx.w * 1000) / 1000; }
         const cs = (o.cases || {})[k];
         if (cs) optOut[k].caps = cs === 'upper' ? 'All caps' : 'No caps';
-        if (k === 'lyrics') optOut[k].lstyle = o.lyricsBrainrot ? 'Brainrot' : '3 lines';
+        if (k === 'lyrics') {
+          // a lyrics box with a set height showed only the lines that fit in it: a short one (under about five rows of
+          // text, where long lines wrap onto two) showed the line being sung, so it's 1 line here
+          const rowsFit = bx && bx.h ? (bx.h * 1080) / (15 * 1.2 * (optOut[k].size || 1)) : 99;
+          optOut[k].lstyle = o.lyricsBrainrot ? 'Brainrot' : rowsFit < 5 ? '1 line' : '3 lines';
+        }
       });
       // joined: every two blocks of the group that touch side by side
       g.forEach((a, i) => g.slice(i + 1).forEach((b) => { if (touching(sq[a], sq[b])) links.push([a, b]); }));

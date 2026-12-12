@@ -802,7 +802,7 @@
   }
 
   // keep music videos and visualizers in time with the song: every 5 seconds, check where the video is
-  // against where the song is, and jump it back in line when they drift more than 0.75 seconds apart
+  // against where the song is, and jump it back in line when they drift more than 0.4 seconds apart
   setInterval(async () => {
     if (!inStage || frozen || !started || userPaused || srcPaused || inAd) return;
     const v = visuals[vIndex];
@@ -811,7 +811,7 @@
     if (!s || s.none || s.ad || s.paused || !(s.url || '').includes(v.id)) return;
     const p = songPos();
     if (p === null || (s.d && p > s.d)) return;
-    if (Math.abs(s.t - p) > 0.75) vidSeek(p + 0.15);
+    if (Math.abs(s.t - p) > 0.4) vidSeek(p + 0.15);
   }, 5000);
 
   // progress bar + lyrics
@@ -1352,7 +1352,7 @@
       const lIcon = SV + [0, 1, 2, 3, 4].map((j) => (bars.includes(j) ? '<rect x="1" y="' + (1 + 4 * j) + '" width="18" height="2"/>' : '')).join('') + (lo.lstyle === 'Brainrot' ? '<rect x="1" y="3" width="18" height="14"/>' : '') + '</svg>';
       main.push(btn('halign', 'Horizontal align: ' + o.align, svgBars(true, VZ.H_ALIGNS.indexOf(o.align)), 'Horizontal align: ' + { left: 'Left', center: 'Centre', right: 'Right' }[o.align]));
       main.push(btn('valign', 'Vertical align: ' + o.valign, svgBars(false, VZ.V_ALIGNS.indexOf(o.valign)), 'Vertical align: ' + { top: 'Top', middle: 'Middle', bottom: 'Bottom' }[o.valign]));
-      main.push(btn('smaller', 'Smaller', ICON.smaller, 'Smaller') + '<span class="esize">' + Math.round(o.size * 100) + '%</span>' + btn('bigger', 'Bigger', ICON.bigger, 'Bigger'));
+      main.push('<span class="egrp">' + btn('smaller', 'Smaller', ICON.smaller, 'Smaller') + '<span class="esize">' + Math.round(o.size * 100) + '%</span>' + btn('bigger', 'Bigger', ICON.bigger, 'Bigger') + '</span>');
       main.push(btn('colour', 'Font colour: ' + o.colour, '<span class="eicon" style="background: ' + SWATCH[o.colour] + '"></span>', 'Colour: ' + o.colour));
       main.push(btn('backdrop', 'Backdrop: ' + o.backdrop, '<span class="eicon" style="' + bd + '"></span>', 'Backdrop: ' + o.backdrop));
       // only for text blocks: font, weight, caps, and fill / fit (that one for a single block)
@@ -1364,7 +1364,8 @@
       }
       // only for the lyrics: how many lines, or brainrot
       if (hasLyrics) extra.push(btn('lstyle', 'Lyrics style: ' + lo.lstyle, lIcon, 'Style: ' + lo.lstyle));
-      const x1 = sp[2].x + G, w1 = (8 + (extra.length ? 1 + extra.length : 0)) * G;
+      // a square apart from each other (the size buttons stay together), the block-specific ones a little further on
+      const x1 = sp[2].x + G, w1 = (main.length * 2 + 2 + (extra.length ? 1 + extra.length * 2 : 0)) * G;
       let y1 = sp[2].y + G;
       for (let k = 0; k < 30 && hits(x1, y1, w1, G); k++) y1 -= G;
       html += row(x1, y1, main.join('') + (extra.length ? '<span class="egap"></span>' + extra.join('') : ''));
@@ -1377,7 +1378,7 @@
       // the background buttons, one cell right of and below the bottom-middle spot: filter, undo, redo
       const x2 = sp[5].x + G;
       let y2 = sp[5].y + G;
-      for (let k = 0; k < 30 && hits(x2, y2, 3 * G, G); k++) y2 -= G;
+      for (let k = 0; k < 30 && hits(x2, y2, 5 * G, G); k++) y2 -= G;
       const fIcon = '<span class="eicon" style="' + ({ Nothing: 'border: 1px dashed #fff', Grain: 'background: repeating-conic-gradient(#fff 0 25%, transparent 0 50%) 0 0 / 4px 4px', Mono: 'background: linear-gradient(90deg, #fff 50%, #6b6b6b 50%)', 'Grain/mono': 'background: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 4px 4px, linear-gradient(90deg, #fff 50%, #6b6b6b 50%)' })[p.filter] + '"></span>';
       html += row(x2, y2, btn('filter', 'Filter: ' + p.filter, fIcon, 'Filter: ' + p.filter) + btn('undo', 'Undo', ICON.undo, 'Undo') + btn('redo', 'Redo', ICON.redo, 'Redo'));
     }
@@ -1402,6 +1403,20 @@
     putCtl($('#e-exit'), slide(sp[3].x, H - G, true));
     putCtl($('#e-reset'), slide(0, sp[1].y, false));
     putCtl($('#e-preset'), slide(W - G, sp[1].y, false));
+    // the buttons' labels (under them, on the bottom row with Exit) start at their button and run right; one that would run into
+    // Exit (or its label) or off the window ends at its button instead
+    const ex = $('#e-exit'), exX = parseFloat(ex.style.left) + 10, exLab = ex.querySelector('.tip').offsetWidth || 40;
+    const busy = [exX - exLab - 6, exX + G + 4];
+    ui.querySelectorAll('.erow').forEach((r) => {
+      const rx = parseFloat(r.style.left);
+      r.querySelectorAll('.ebtn').forEach((b) => {
+        const tip = b.querySelector('.ctip');
+        const bx = rx + b.offsetLeft;
+        const w = tip.offsetWidth, cross = (a) => a < busy[1] && a + w > busy[0];
+        const flip = (bx + w > W) || (cross(bx) && !cross(bx + G - w));
+        tip.classList.toggle('flip', flip);
+      });
+    });
     $('#e-add').setAttribute('aria-expanded', String(ed.addOpen));
     $('#e-preset-tip').textContent = 'Preset ' + (layout.preset + 1);
     $('#e-preset').setAttribute('aria-label', 'Preset ' + (layout.preset + 1) + ', click for the next one');

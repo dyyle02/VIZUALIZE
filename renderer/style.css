@@ -371,3 +371,30 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
   83% { transform: translate(-12px, -71px); }
   100% { transform: translate(0, 0); }
 }
+
+/* the highlight buttons: a square apart (the size buttons stay together); labels start at their button and run right
+   (or end at it, when that keeps them off Exit and inside the window) */
+.erow > * + * { margin-left: 20px; }
+.egrp { display: flex; }
+.egap { width: 0; }
+.ctip { left: 0; right: auto; transform: none; }
+.ctip.flip { left: auto; right: 0; }
+
+/* labels right next to their square, 20px tall, no black behind: the starting page, the apps list, the Add/Remove list */
+#start .tip { background: none; font-size: 20px; line-height: 20px; }
+#start .tip-up { bottom: calc(50% + 10px); }
+#start .tip-down { top: calc(50% + 10px); }
+#start .tip-right { left: calc(50% + 10px); }
+#start .tip-left { right: calc(50% + 10px); }
+.check { gap: 0; min-height: 20px; font-size: 20px; line-height: 20px; font-weight: 400; }
+#media-panel { gap: 2px; }
+#media-panel .empty { font-size: 20px; line-height: 20px; color: #a6a6a6; }
+.eitem { gap: 0; margin: 0; padding: 0; font-size: 20px; line-height: 20px; }
+.ecol { gap: 2px; }
+.ebox-c { width: 20px; height: 20px; }
+.ehead { font-size: 12px; }
+.elist { width: auto; min-width: 420px; gap: 40px; }
+
+/* minimize / maximize / close: their name under them while the mouse is on them */
+.win-btn .wtip { top: 20px; right: 0; left: auto; background: none; font-size: 20px; line-height: 20px; opacity: 0 !important; }
+.win-btn:hover > .wtip, .win-btn:focus-visible > .wtip { opacity: 1 !important; }
