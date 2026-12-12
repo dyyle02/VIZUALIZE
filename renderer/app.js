@@ -1301,7 +1301,7 @@
     undo: SV + '<rect x="6" y="5" width="9" height="2"/><rect x="15" y="5" width="2" height="9"/><rect x="5" y="14" width="12" height="2"/><path d="M7 1L1 6L7 11Z"/></svg>',
     redo: SV + '<rect x="5" y="5" width="9" height="2"/><rect x="3" y="5" width="2" height="9"/><rect x="3" y="14" width="12" height="2"/><path d="M13 1L19 6L13 11Z"/></svg>',
   };
-  const FONT_CSS = { Head: "font-family: 'Syne', sans-serif; font-weight: 800", 'Sub head': "font-family: 'Space Mono', ui-monospace, monospace", Body: "font-family: 'Instrument Sans', system-ui, sans-serif" };
+  const FONT_CSS = { Head: "font-family: 'Syne', sans-serif; font-weight: 800", 'Sub head': "font-family: 'IBM Plex Mono', ui-monospace, monospace", Body: "font-family: 'Instrument Sans', system-ui, sans-serif" };
   const SWATCH = { 'Black/white': 'linear-gradient(135deg, #fff 50%, #000 50%)', Grey: '#a6a6a6', Red: '#ff2a2a' };
   const btn = (act, label, icon, tip) => '<button class="ebtn" data-act="' + act + '" aria-label="' + esc(label) + '">' + icon + '<span class="ctip">' + esc(tip) + '</span></button>';
   const row = (x, y, inner) => '<div class="erow" style="left: ' + x + 'px; top: ' + y + 'px">' + inner + '</div>';
