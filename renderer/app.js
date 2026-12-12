@@ -605,11 +605,11 @@
     const hNow = brain ? -1 : Math.round(fourH);
     if (hNow !== lyrPlacedH) { lyrPlacedH = hNow; applyStage(); }
     lyrTrack.style.transform = 'translateY(' + (off * h).toFixed(2) + 'px)';
-    // all lines are solid white; a line shows only while it sits fully inside the lyrics area,
-    // and disappears at once when it moves past the edge
+    // a line shows only while it sits fully inside the lyrics area, and disappears at once when it moves past the edge
+    // (lines already sung are faded by their class)
     lyrRows.forEach((r) => {
       const top = r.offsetTop - lyrRows[0].offsetTop + off * h;
-      r.style.opacity = '1';
+      if (r.style.opacity) r.style.opacity = '';
       r.style.visibility = top >= -0.5 && top + r.offsetHeight <= fourH + 0.5 ? 'visible' : 'hidden';
     });
     // brainrot: words pop in one at a time over the line
