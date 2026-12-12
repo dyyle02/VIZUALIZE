@@ -1,57 +1,241 @@
-/* VIZUALIZE — the parts and how they are laid out (shared by the visual page and the edit page) */
+/* VIZUALIZE — the parts, the blocks grid and where everything goes (shared by the visual page and the edit page)
+
+   HOW A LAYOUT IS SAVED (a preset, version 2)
+   Every part on screen is a block: a 20px square on a grid, with the part (song name, lyrics, cover…) drawn around it.
+     blocks: { id: place }  where a place is one of
+       { spot: n }           on one of the nine spots (corners 40px in, side middles, centre), whatever the window size
+       { u, v }              its square's middle, as a share of the window's width and height (0 to 1)
+       { rel: { to, dx, dy } } in a group: how many squares it sits from the block that holds the group's place
+     links:  [[a, b], …]     blocks joined side by side (never diagonally). Joined blocks make a group
+     opt:    { id: { align, valign, size, colour, font, weight, backdrop, lstyle } }
+     filter: 'Nothing' | 'Grain' | 'Mono' | 'Grain/mono'
+   The visual page and the edit page both place blocks from this, for whatever size the window is. */
 (() => {
   const ORDER = ['cover', 'title', 'artist', 'album', 'date', 'timeline', 'lyrics', 'upnext', 'visual', 'viz'];
-  const ITEMS = [['title', 'Song title'], ['cover', 'Album cover'], ['artist', 'Artist name'], ['album', 'Album name'], ['date', 'Date'],
-    ['timeline', 'Timeline'], ['lyrics', 'Lyrics'], ['upnext', 'Up next'], ['visual', 'Visual name'], ['viz', 'Sound visualizer']];
-  const KEYS = ['show', 'filters', 'lyricsLook', 'lyricsYellow', 'lyricsBrainrot', 'timelineLook', 'looks', 'fonts', 'cases', 'valign', 'anchor', 'box', 'gap', 'size', 'align', 'pos', 'links', 'spot'];
-  // size steps: everything starts at XS (its normal size); the others are bigger multiples of it
-  const SIZES = [['XS', 1], ['S', 1.4], ['M', 2], ['L', 2.8], ['XL', 4]];
+  const ITEMS = [['title', 'Song title'], ['cover', 'Album cover'], ['artist', 'Artist name'], ['album', 'Album name'], ['date', 'Release date'],
+    ['timeline', 'Timeline'], ['lyrics', 'Lyrics'], ['upnext', 'Up next'], ['visual', 'Visual name'], ['viz', 'Sound blocks']];
+  const LABEL = Object.fromEntries(ITEMS);
+  // the Add/Remove list, by kind
+  const CATALOG = [
+    { name: 'Song info', items: ['title', 'artist', 'album', 'date', 'cover', 'timeline', 'lyrics', 'upnext', 'visual'] },
+    { name: 'Visualizers', items: ['viz'] },
+  ];
+  const TEXT_PARTS = ['title', 'artist', 'album', 'date', 'timeline', 'lyrics', 'upnext', 'visual'];
   const VIZ_COLS = [3, 5, 4, 6, 5, 3, 4, 2, 3, 5, 4, 3, 2, 3, 2, 1];
 
-  const allOn = () => ORDER.reduce((o, k) => { o[k] = true; return o; }, {});
-  const ones = () => ORDER.reduce((o, k) => { o[k] = 1; return o; }, {});
-  // positions are kept as a share of the window, so a layout works at any window size
-  const at = (o) => Object.fromEntries(Object.entries(o).map(([k, [x, y]]) => [k, { fx: x / 1280, fy: y / 720 }]));
-
-  // Dylan's three presets, set up in the app's edit page: what a new setup starts with and what Reset goes back to
-  const DEFAULT_PRESETS = [{"show": {"cover": true, "title": true, "artist": true, "album": true, "date": true, "timeline": true, "lyrics": true, "upnext": true, "visual": true, "viz": true}, "filters": {"bw": false, "grain": false}, "lyricsLook": "bg", "lyricsYellow": false, "lyricsBrainrot": false, "size": {"cover": 1, "title": 1, "artist": 1, "album": 1, "date": 1, "timeline": 1, "lyrics": 1.6445163321649183, "upnext": 1, "visual": 1, "viz": 1}, "align": {"cover": "left", "title": "left", "artist": "left", "album": "left", "date": "left", "timeline": "left", "lyrics": "left", "upnext": "right", "visual": "right", "viz": "center"}, "pos": {"cover": {"fx": 0.010416666666666666, "fy": 0.9092592592592592}, "title": {"fx": 0.05, "fy": 0.9092592592592592}, "artist": {"fx": 0.05, "fy": 0.9287037037037037}, "album": {"fx": 0.05, "fy": 0.9416666666666667}, "date": {"fx": 0.05, "fy": 0.9546296296296296}, "timeline": {"fx": 0.05, "fy": 0.9685185185185186}, "lyrics": {"fx": 0.020833333333333332, "fy": 0.44537037037037036}, "upnext": {"fx": 0.9020833333333333, "fy": 0.9185185185185185}, "visual": {"fx": 0.8958333333333334, "fy": 0.95}, "viz": {"fx": 0.4427083333333333, "fy": 0.8851851851851852}}, "links": [{"a": "artist", "sa": "bottom", "b": "album", "sb": "top"}, {"a": "date", "sa": "bottom", "b": "timeline", "sb": "top"}, {"a": "artist", "sa": "top", "b": "title", "sb": "bottom"}, {"a": "album", "sa": "bottom", "b": "date", "sb": "top"}, {"a": "cover", "sa": "right", "b": "title", "sb": "left"}, {"a": "visual", "sa": "top", "b": "upnext", "sb": "bottom"}], "spot": {"cover": "bl", "viz": "b", "visual": "br", "lyrics": "l"}}, {"show": {"cover": true, "title": true, "artist": true, "album": true, "date": true, "timeline": true, "lyrics": true, "upnext": false, "visual": false, "viz": true}, "filters": {"bw": false, "grain": false}, "lyricsLook": "bg", "lyricsYellow": false, "lyricsBrainrot": false, "size": {"cover": 1, "title": 1, "artist": 1, "album": 1, "date": 1, "timeline": 1, "lyrics": 1.3, "upnext": 1, "visual": 1, "viz": 1}, "align": {"cover": "left", "title": "left", "artist": "left", "album": "left", "date": "left", "timeline": "left", "lyrics": "center", "upnext": "right", "visual": "right", "viz": "center"}, "pos": {"cover": {"fx": 0.015625, "fy": 0.7777777777777778}, "title": {"fx": 0.090625, "fy": 0.7777777777777778}, "artist": {"fx": 0.090625, "fy": 0.8194444444444444}, "album": {"fx": 0.090625, "fy": 0.8611111111111112}, "date": {"fx": 0.090625, "fy": 0.9027777777777778}, "timeline": {"fx": 0.090625, "fy": 0.9444444444444444}, "lyrics": {"fx": 0.78125, "fy": 0.4166666666666667}, "upnext": {"fx": 0.828125, "fy": 0.8888888888888888}, "visual": {"fx": 0.828125, "fy": 0.7916666666666666}, "viz": {"fx": 0.4453125, "fy": 0.8333333333333334}}, "links": [{"a": "cover", "sa": "right", "b": "album", "sb": "left"}, {"a": "title", "sa": "bottom", "b": "artist", "sb": "top"}, {"a": "artist", "sa": "bottom", "b": "album", "sb": "top"}, {"a": "album", "sa": "bottom", "b": "date", "sb": "top"}, {"a": "date", "sa": "bottom", "b": "timeline", "sb": "top"}, {"a": "visual", "sa": "bottom", "b": "upnext", "sb": "top"}], "spot": {"cover": "bl", "lyrics": "c"}}, {"show": {"cover": false, "title": true, "artist": false, "album": false, "date": false, "timeline": false, "lyrics": false, "upnext": false, "visual": false, "viz": false}, "filters": {"bw": true, "grain": true}, "lyricsLook": "bg", "lyricsYellow": false, "lyricsBrainrot": false, "size": {"cover": 1, "title": 9.432529047812798, "artist": 1, "album": 1, "date": 1, "timeline": 2.8, "lyrics": 1, "upnext": 1, "visual": 3.4, "viz": 1}, "align": {"cover": "left", "title": "center", "artist": "left", "album": "left", "date": "left", "timeline": "left", "lyrics": "left", "upnext": "right", "visual": "left", "viz": "center"}, "pos": {"viz": {"fx": 0.49375, "fy": 0.18333333333333332}, "title": {"fx": 0.286317404722822, "fy": 0.4268775260814665}, "cover": {"fx": 0.2015625, "fy": 0.48055555555555557}, "artist": {"fx": 0.3125, "fy": 0.5013888888888889}, "album": {"fx": 0.3125, "fy": 0.5472222222222223}, "date": {"fx": 0.3125, "fy": 0.5916666666666667}, "visual": {"fx": 0.22109375, "fy": 0.525}, "timeline": {"fx": 0.1859375, "fy": 0.7166666666666667}, "lyrics": {"fx": 0.66484375, "fy": 0.44722222222222224}, "upnext": {"fx": 0.7109375, "fy": 0.7972222222222223}}, "links": [], "spot": {"title": "c"}}];
-  function defaults() {
-    return JSON.parse(JSON.stringify(DEFAULT_PRESETS));
+  // the settings each block can have, and the order the buttons step through them
+  const H_ALIGNS = ['left', 'center', 'right'], V_ALIGNS = ['top', 'middle', 'bottom'];
+  const SIZES = Array.from({ length: 16 }, (_, i) => (i + 1) * 0.25); // 25% to 400%, every 25%
+  const COLOURS = ['Black/white', 'Grey', 'Red']; // black/white: black or white, whichever stands out from the picture
+  const FONTS = ['Head', 'Sub head', 'Body']; // display (Syne), mono, sans serif (Instrument Sans)
+  const WEIGHTS = ['Light', 'Regular', 'Bold'];
+  const BACKDROPS = ['Nothing', 'Black box', 'Mesh box', 'Shadow'];
+  const LSTYLES = ['1 line', '3 lines', 'All lines', 'Brainrot'];
+  const CAPS = ['No caps', 'First letter', 'All caps'];
+  // text: Fill = one line until it reaches the edge of the window, then the next line;
+  //       Fit = a box (its width set by dragging its sides in the edit page) the text wraps inside
+  const WRAPS = ['Fill', 'Fit'];
+  const FILTERS = ['Nothing', 'Grain', 'Mono', 'Grain/mono'];
+  function opt(p, id) {
+    const o = (p.opt && p.opt[id]) || {};
+    return {
+      align: H_ALIGNS.includes(o.align) ? o.align : 'center',
+      valign: V_ALIGNS.includes(o.valign) ? o.valign : 'middle',
+      size: o.size > 0 ? o.size : 1,
+      colour: COLOURS.includes(o.colour) ? o.colour : 'Black/white',
+      font: FONTS.includes(o.font) ? o.font : (id === 'title' ? 'Head' : 'Body'),
+      weight: WEIGHTS.includes(o.weight) ? o.weight : null,
+      backdrop: BACKDROPS.includes(o.backdrop) ? o.backdrop : 'Nothing',
+      lstyle: LSTYLES.includes(o.lstyle) ? o.lstyle : '3 lines',
+      caps: CAPS.includes(o.caps) ? o.caps : (id === 'title' ? 'All caps' : 'No caps'),
+      wrap: WRAPS.includes(o.wrap) ? o.wrap : 'Fill',
+      fitW: o.fitW > 0 ? o.fitW : 0.25, // the Fit box's width, as a share of the window's width
+    };
+  }
+  // how many lyric lines show before and after the one being sung (lines of the song, not lines of text)
+  function lyricRows(o) {
+    if (o.lstyle === '1 line') return { before: 0, after: 0 };
+    const n = o.lstyle === 'All lines' ? 6 : 2;
+    if (o.valign === 'top') return { before: 0, after: n };
+    if (o.valign === 'bottom') return { before: n, after: 0 };
+    return { before: n / 2, after: n / 2 };
   }
 
-  // make sure a saved preset has everything the current version expects
-  function repair(p, fallback) {
-    const out = JSON.parse(JSON.stringify(fallback));
-    if (!p || typeof p !== 'object') return out;
-    KEYS.forEach((k) => { if (p[k] !== undefined) out[k] = p[k]; });
-    out.show = { ...fallback.show, ...(p.show || {}) };
-    out.size = { ...fallback.size, ...(p.size || {}) };
-    out.align = { ...fallback.align, ...(p.align || {}) };
-    out.pos = { ...fallback.pos, ...(p.pos || {}) };
-    out.gap = { ...(fallback.gap || {}), ...(p.gap || {}) };
-    // older saves had Typing / Brainrot as lyric looks
-    if (out.lyricsLook === 'brainrot') { out.lyricsLook = 'bg'; out.lyricsBrainrot = true; }
-    if (!['plain', 'bg', 'outline', 'shadow'].includes(out.lyricsLook)) out.lyricsLook = 'bg';
-    // song name, artist, album, date and timeline each have a look: plain, block, outline or shadow
-    out.looks = { ...(fallback.looks || {}), ...(p.looks || {}) };
-    Object.keys(out.looks).forEach((k) => { if (!['plain', 'bg', 'outline', 'shadow'].includes(out.looks[k])) delete out.looks[k]; });
-    out.valign = { ...(fallback.valign || {}), ...(p.valign || {}) };
-    out.anchor = { ...(fallback.anchor || {}), ...(p.anchor || {}) };
-    out.box = { ...(fallback.box || {}), ...(p.box || {}) };
-    out.fonts = { ...(fallback.fonts || {}), ...(p.fonts || {}) };
-    out.cases = { ...(fallback.cases || {}), ...(p.cases || {}) };
-    // timeline: the song length on the right of the bar, or on the left
-    if (!['right', 'left'].includes(out.timelineLook)) out.timelineLook = 'right';
-    out.links = (out.links || []).filter((l) => ORDER.includes(l.a) && ORDER.includes(l.b));
+  // ---------------------------------------------------------------- the grid
+  const G = 20;
+  const snap = (v) => Math.round(v / G) * G;
+  const midCell = (v) => Math.floor((v - G) / 2 / G) * G;
+  // the nine spots for a window size, on the grid: index = column * 3 + row (column: left, middle, right; row: top, middle, bottom)
+  function spots(W, H) {
+    const xs = [40, midCell(W), snap(W - 60)], ys = [40, midCell(H), snap(H - 60)];
+    const out = [];
+    xs.forEach((x) => ys.forEach((y) => out.push({ x, y })));
     return out;
   }
+  const touching = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === G && (a.x === b.x || a.y === b.y);
+  function groupOf(id, links) {
+    const seen = new Set([id]), todo = [id];
+    while (todo.length) {
+      const a = todo.pop();
+      links.forEach(([p, q]) => {
+        const o = p === a ? q : q === a ? p : null;
+        if (o && !seen.has(o)) { seen.add(o); todo.push(o); }
+      });
+    }
+    return ORDER.filter((k) => seen.has(k));
+  }
+  // every block's square, in pixels, for a window W x H
+  function squares(p, W, H) {
+    const sp = spots(W, H), out = {};
+    const cl = (v, max) => Math.max(0, Math.min(max, v));
+    Object.entries(p.blocks || {}).forEach(([id, b]) => {
+      if (b.rel) return;
+      out[id] = b.spot != null && sp[b.spot] ? { ...sp[b.spot] } : { x: cl(snap((b.u || 0) * W - G / 2), W - G), y: cl(snap((b.v || 0) * H - G / 2), H - G) };
+    });
+    Object.entries(p.blocks || {}).forEach(([id, b]) => {
+      if (!b.rel) return;
+      const a = out[b.rel.to] || { x: 0, y: 0 };
+      out[id] = { x: a.x + b.rel.dx * G, y: a.y + b.rel.dy * G };
+    });
+    return out;
+  }
+  // squares in pixels → places that hold at any size. One block per group holds the group's place
+  // (prefer: a set of ids to choose first, e.g. the block that was dragged; otherwise whichever held it before)
+  function toPlaces(sq, links, W, H, prefer, before) {
+    const sp = spots(W, H), done = new Set(), out = {};
+    ORDER.forEach((id0) => {
+      if (!sq[id0] || done.has(id0)) return;
+      const ids = groupOf(id0, links).filter((k) => sq[k]);
+      const was = ids.find((k) => before && before[k] && !before[k].rel);
+      const anchor = ids.find((k) => prefer && prefer.has(k)) || was || ids[0];
+      const a = sq[anchor];
+      ids.forEach((k) => {
+        done.add(k);
+        if (k === anchor) {
+          const si = sp.findIndex((q) => q.x === a.x && q.y === a.y);
+          out[k] = si >= 0 ? { spot: si } : { u: (a.x + G / 2) / W, v: (a.y + G / 2) / H };
+        } else out[k] = { rel: { to: anchor, dx: (sq[k].x - a.x) / G, dy: (sq[k].y - a.y) / G } };
+      });
+    });
+    return out;
+  }
+  const anchorOf = (p, ids) => ids.find((k) => p.blocks[k] && !p.blocks[k].rel) || ids[0];
 
-  const ALIGN_ICON = {
-    left: '<rect x="0" y="1" width="10" height="2"/><rect x="0" y="4" width="6" height="2"/><rect x="0" y="7" width="8" height="2"/>',
-    center: '<rect x="0" y="1" width="10" height="2"/><rect x="2" y="4" width="6" height="2"/><rect x="1" y="7" width="8" height="2"/>',
-    right: '<rect x="0" y="1" width="10" height="2"/><rect x="4" y="4" width="6" height="2"/><rect x="2" y="7" width="8" height="2"/>',
-  };
-  const SIZE_ICON = '<rect x="5" y="0" width="5" height="2"/><rect x="8" y="0" width="2" height="5"/><rect x="6" y="2" width="2" height="2"/><rect x="4" y="4" width="2" height="2"/><rect x="2" y="6" width="2" height="2"/><rect x="0" y="8" width="5" height="2"/><rect x="0" y="5" width="2" height="5"/>';
+
+  // ---------------------------------------------------------------- placing the parts
+  // Every group gets one box: its parts sit in it side by side or stacked, in the same order as their squares, lined up by
+  // each block's align (a part alone in its column, like a cover next to a stack of text, spans the whole height).
+  // The squares sit where the group's align says on that box: left align puts them on its left edge, top on its top edge.
+  //   parts: id → element (already styled and showing)   show(id): whether it's laid out
+  //   sqOver / linksOver: squares and links to use instead of the saved ones (while dragging in the edit page)
+  function arrange(parts, p, W, H, scale, show, sqOver, linksOver) {
+    const sq = sqOver || squares(p, W, H);
+    const ids = ORDER.filter((id) => sq[id] && parts[id] && show(id));
+    const links = (linksOver || p.links || []).filter(([a, b]) => ids.includes(a) && ids.includes(b));
+    const size = {};
+    ids.forEach((id) => { size[id] = { w: parts[id].offsetWidth, h: parts[id].offsetHeight }; });
+    const pos = {}, boxes = [];
+    const colGap = 12 * scale, rowGap = 2 * scale;
+    const fr = (a) => (a === 'left' || a === 'top' ? 0 : a === 'right' || a === 'bottom' ? 1 : 0.5);
+    const done = new Set();
+    ids.forEach((id0) => {
+      if (done.has(id0)) return;
+      const g = groupOf(id0, links).filter((k) => ids.includes(k));
+      g.forEach((k) => done.add(k));
+      const xs = [...new Set(g.map((k) => sq[k].x))].sort((a, b) => a - b);
+      const ys = [...new Set(g.map((k) => sq[k].y))].sort((a, b) => a - b);
+      const it = g.map((k) => {
+        const c = xs.indexOf(sq[k].x), r = ys.indexOf(sq[k].y);
+        const tall = ys.length > 1 && g.filter((j) => sq[j].x === sq[k].x).length === 1;
+        return { k, c, r, tall, o: opt(p, k), w: size[k].w, h: size[k].h };
+      });
+      const tallCols = new Set(it.filter((x) => x.tall).map((x) => x.c));
+      const free = xs.map((_, c) => c).filter((c) => !tallCols.has(c));
+      it.forEach((x) => { x.wide = !x.tall && xs.length > 1 && g.filter((j) => sq[j].y === sq[x.k].y).length === 1 && free.includes(x.c); });
+      const colW = xs.map(() => 0), rowH = ys.map(() => 0);
+      it.forEach((x) => {
+        if (!x.wide) colW[x.c] = Math.max(colW[x.c], x.w);
+        if (!x.tall) rowH[x.r] = Math.max(rowH[x.r], x.h);
+      });
+      const spanW = () => free.reduce((s, c) => s + colW[c], 0) + colGap * Math.max(0, free.length - 1);
+      it.filter((x) => x.wide).forEach((x) => { const d = x.w - spanW(); if (d > 0) colW[free[free.length - 1]] += d; });
+      const rowsH = rowH.reduce((s, h) => s + h, 0) + rowGap * Math.max(0, ys.length - 1);
+      const Hc = Math.max(rowsH, ...it.filter((x) => x.tall).map((x) => x.h), 0);
+      const Wc = colW.reduce((s, w) => s + w, 0) + colGap * Math.max(0, xs.length - 1);
+      // the group's place comes from the block that holds it
+      const lead = opt(p, anchorOf(p, g));
+      const fx = fr(lead.align), fy = fr(lead.valign);
+      const colX = [], rowY = [];
+      xs.forEach((_, c) => { colX[c] = c ? colX[c - 1] + colW[c - 1] + colGap : 0; });
+      const oy = (Hc - rowsH) * fy;
+      ys.forEach((_, r) => { rowY[r] = r ? rowY[r - 1] + rowH[r - 1] + rowGap : oy; });
+      const local = {};
+      it.forEach((x) => {
+        const ix = fr(x.o.align), iy = fr(x.o.valign);
+        let x0 = colX[x.c], cw = colW[x.c];
+        if (x.wide) { x0 = colX[free[0]]; cw = spanW(); }
+        const y0 = x.tall ? 0 : rowY[x.r], ch = x.tall ? Hc : rowH[x.r];
+        local[x.k] = { x: x0 + (cw - x.w) * ix, y: y0 + (ch - x.h) * iy };
+      });
+      const X0 = xs[0], X1 = xs[xs.length - 1] + G, Y0 = ys[0], Y1 = ys[ys.length - 1] + G;
+      const ax = X0 + fx * (X1 - X0), ay = Y0 + fy * (Y1 - Y0);
+      let ox = ax - fx * Wc, oy2 = ay - fy * Hc;
+      // the whole box stays inside the window
+      ox = Math.max(0, Math.min(W - Wc, ox)); oy2 = Math.max(0, Math.min(H - Hc, oy2));
+      g.forEach((k) => { pos[k] = { x: ox + local[k].x, y: oy2 + local[k].y }; });
+      boxes.push({ ids: g, x: ox, y: oy2, w: Wc, h: Hc });
+    });
+    return { pos, sq, boxes };
+  }
+  function place(parts, pos) {
+    ORDER.forEach((id) => {
+      const el = parts[id], q = pos[id];
+      if (!el || !q) return;
+      el.style.transform = 'translate(' + Math.round(q.x) + 'px, ' + Math.round(q.y) + 'px)';
+    });
+  }
+
+  // how each part looks: size, align, font, weight, colour, backdrop, lyrics style
+  const LOOKS_FOR = ['title', 'artist', 'album', 'date', 'timeline', 'lyrics'];
+  const COLOUR = { Grey: ['#a6a6a6', '#a6a6a6'], Red: ['#ff2a2a', 'rgba(255, 42, 42, 0.75)'] };
+  function styleParts(parts, p, scale, show, W) {
+    ORDER.forEach((id) => {
+      const el = parts[id];
+      if (!el) return;
+      const on = !!(p.blocks && p.blocks[id]) && show(id);
+      el.style.display = on ? '' : 'none';
+      const o = opt(p, id);
+      el.style.setProperty('--k', o.size * scale);
+      el.classList.remove('a-left', 'a-center', 'a-right');
+      el.classList.add('a-' + o.align);
+      const c = COLOUR[o.colour];
+      if (c) { el.style.setProperty('--ink', c[0]); el.style.setProperty('--muted', c[1]); } else { el.style.removeProperty('--ink'); el.style.removeProperty('--muted'); }
+      const text = TEXT_PARTS.includes(id);
+      el.classList.toggle('f-head', text && o.font === 'Head');
+      el.classList.toggle('f-body', text && o.font === 'Body');
+      el.classList.toggle('f-mono', text && o.font === 'Sub head');
+      el.classList.toggle('c-upper', text && o.caps === 'All caps');
+      el.classList.toggle('c-first', text && o.caps === 'First letter');
+      el.classList.remove('c-lower');
+      // Fit: the text wraps inside a box of its own width; Fill: one line until the edge of the window
+      const fit = text && o.wrap === 'Fit' && id !== 'timeline';
+      el.classList.toggle('boxed', fit);
+      el.classList.toggle('fill', text && !fit);
+      el.style.width = fit && W ? Math.round(o.fitW * W) + 'px' : '';
+      ['w-light', 'w-regular', 'w-bold'].forEach((k) => el.classList.toggle(k, text && !!o.weight && k === 'w-' + o.weight.toLowerCase()));
+      const looks = LOOKS_FOR.includes(id);
+      el.classList.toggle('look-bg', looks && o.backdrop === 'Black box');
+      el.classList.toggle('look-shadow', looks && o.backdrop === 'Shadow');
+      el.classList.remove('look-outline');
+      el.classList.toggle('bd-box', !looks && o.backdrop === 'Black box');
+      el.classList.toggle('bd-shadow', !looks && o.backdrop === 'Shadow');
+      el.classList.toggle('bd-mesh', o.backdrop === 'Mesh box');
+      if (id === 'lyrics') {
+        el.classList.toggle('brainrot', o.lstyle === 'Brainrot');
+        el.classList.remove('yellow');
+      }
+    });
+  }
 
   // one part's contents; [data-f] spots are filled in with the song
   function content(id) {
@@ -70,375 +254,130 @@
     }
   }
 
-  function buildPart(id, edit) {
+  function buildPart(id) {
     const el = document.createElement('div');
     el.className = 'part';
     el.dataset.id = id;
-    let html = content(id);
-    if (edit) {
-      html += ['top', 'right', 'bottom', 'left'].map((s) => '<span class="conn ' + s + '" data-side="' + s + '"></span>').join('');
-      html += '<span class="block" title="Drag from here to pull this part out of a group"></span>';
-      html += '<span class="hit" aria-hidden="true"></span><span class="outline" aria-hidden="true"></span>';
-      html += '<span class="sizer" role="button" aria-label="Resize" title="Drag to make it bigger or smaller"></span>';
-      html += '<span class="size-tag"></span>';
-      html += '<button class="aligner" aria-label="Change alignment" title="Change alignment"><svg viewBox="0 0 10 10"></svg></button>';
-    }
-    el.innerHTML = html;
+    el.innerHTML = content(id);
     return el;
   }
 
-  // sizes are set for full screen; in a smaller window everything shrinks with it
-  let SCALE = 1;
-  function setScale(s) { SCALE = s > 0 ? s : 1; }
-  const LOOKS_FOR = ['title', 'artist', 'album', 'date', 'timeline'];
-  // every text part has a font (head = Syne, body = Instrument Sans) and caps (upper, as written, lower)
-  const TEXT_PARTS = ['title', 'artist', 'album', 'date', 'timeline', 'lyrics', 'upnext', 'visual'];
-  const fontOf = (p, id) => (p.fonts && p.fonts[id]) || (id === 'title' ? 'head' : 'body');
-  const caseOf = (p, id) => (p.cases && p.cases[id]) || (id === 'title' ? 'upper' : 'none');
-  function styleParts(parts, p) {
-    const links = (p.links || []).filter((l) => p.show[l.a] && p.show[l.b]);
-    ORDER.forEach((id) => {
-      const el = parts[id];
-      if (!el) return;
-      // the text inside lines up however it's set; where the box sits is separate (spots and anchors)
-      const al = p.align[id] || 'left';
-      el.style.setProperty('--k', (p.size[id] || 1) * SCALE);
-      el.style.display = p.show[id] ? '' : 'none';
-      el.classList.remove('a-left', 'a-center', 'a-right');
-      el.classList.add('a-' + al);
-      if (id === 'lyrics') {
-        el.classList.toggle('look-bg', p.lyricsLook === 'bg');
-        el.classList.toggle('look-outline', p.lyricsLook === 'outline');
-        el.classList.toggle('look-shadow', p.lyricsLook === 'shadow');
-        el.classList.toggle('brainrot', !!p.lyricsBrainrot);
-        el.classList.toggle('yellow', !!p.lyricsYellow);
-      }
-      if (id === 'timeline') el.classList.toggle('time-left', p.timelineLook === 'left');
-      if (TEXT_PARTS.includes(id)) {
-        const f = fontOf(p, id), c = caseOf(p, id);
-        el.classList.toggle('f-head', f === 'head');
-        el.classList.toggle('f-body', f === 'body');
-        el.classList.toggle('c-upper', c === 'upper');
-        el.classList.toggle('c-lower', c === 'lower');
-      }
-      if (LOOKS_FOR.includes(id)) {
-        const lk = (p.looks && p.looks[id]) || 'plain';
-        el.classList.toggle('look-bg', lk === 'bg');
-        el.classList.toggle('look-outline', lk === 'outline');
-        el.classList.toggle('look-shadow', lk === 'shadow');
-      }
-      const icon = el.querySelector('.aligner svg');
-      if (icon) icon.innerHTML = ALIGN_ICON[al];
-    });
-  }
-
-  // corners, side middles and the centre of the window
-  function targets(w, h, W, H) {
-    // corners sit as far in as the edge spots, so all eight make one square-cornered frame inside the window
-    const m = 40, s = 40;
-    return {
-      tl: { x: m, y: m }, tr: { x: W - m - w, y: m }, bl: { x: m, y: H - m - h }, br: { x: W - m - w, y: H - m - h },
-      t: { x: W / 2 - w / 2, y: s }, b: { x: W / 2 - w / 2, y: H - s - h }, l: { x: s, y: H / 2 - h / 2 }, r: { x: W - s - w, y: H / 2 - h / 2 },
-      c: { x: W / 2 - w / 2, y: H / 2 - h / 2 },
-    };
-  }
-
-  function groupOf(id, links) {
-    const seen = new Set([id]);
-    let grew = true;
-    while (grew) {
-      grew = false;
-      links.forEach((l) => {
-        if (seen.has(l.a) && !seen.has(l.b)) { seen.add(l.b); grew = true; }
-        if (seen.has(l.b) && !seen.has(l.a)) { seen.add(l.a); grew = true; }
-      });
-    }
-    return ORDER.filter((k) => seen.has(k));
-  }
-
-  function bbox(ids, pos, size) {
-    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
-    ids.forEach((id) => {
-      const p = pos[id], s = size[id];
-      x1 = Math.min(x1, p.x); y1 = Math.min(y1, p.y); x2 = Math.max(x2, p.x + s.w); y2 = Math.max(y2, p.y + s.h);
-    });
-    return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
-  }
-
-  // work out where every shown part goes: joined parts touch edge to edge (stacked ones share a middle line),
-  // groups stuck to a spot sit there, and nothing leaves the window
-  function solve(p, size, W, H, override) {
-    const visible = (id) => !!p.show[id] && size[id];
-    const out = {};
-    ORDER.forEach((id) => {
-      const o = override && override[id];
-      out[id] = o ? { ...o } : { x: (p.pos[id] ? p.pos[id].fx : 0) * W, y: (p.pos[id] ? p.pos[id].fy : 0) * H };
-    });
-    const links = p.links.filter((l) => visible(l.a) && visible(l.b));
+  // ---------------------------------------------------------------- presets
+  // the presets from the old edit page (Dylan's three); they're turned into blocks below
+  const DEFAULT_PRESETS = [{"show": {"cover": true, "title": true, "artist": true, "album": true, "date": true, "timeline": true, "lyrics": true, "upnext": true, "visual": true, "viz": true}, "filters": {"bw": false, "grain": false}, "lyricsLook": "bg", "lyricsYellow": false, "lyricsBrainrot": false, "size": {"cover": 1, "title": 1, "artist": 1, "album": 1, "date": 1, "timeline": 1, "lyrics": 1.6445163321649183, "upnext": 1, "visual": 1, "viz": 1}, "align": {"cover": "left", "title": "left", "artist": "left", "album": "left", "date": "left", "timeline": "left", "lyrics": "left", "upnext": "right", "visual": "right", "viz": "center"}, "pos": {"cover": {"fx": 0.010416666666666666, "fy": 0.9092592592592592}, "title": {"fx": 0.05, "fy": 0.9092592592592592}, "artist": {"fx": 0.05, "fy": 0.9287037037037037}, "album": {"fx": 0.05, "fy": 0.9416666666666667}, "date": {"fx": 0.05, "fy": 0.9546296296296296}, "timeline": {"fx": 0.05, "fy": 0.9685185185185186}, "lyrics": {"fx": 0.020833333333333332, "fy": 0.44537037037037036}, "upnext": {"fx": 0.9020833333333333, "fy": 0.9185185185185185}, "visual": {"fx": 0.8958333333333334, "fy": 0.95}, "viz": {"fx": 0.4427083333333333, "fy": 0.8851851851851852}}, "links": [{"a": "artist", "sa": "bottom", "b": "album", "sb": "top"}, {"a": "date", "sa": "bottom", "b": "timeline", "sb": "top"}, {"a": "artist", "sa": "top", "b": "title", "sb": "bottom"}, {"a": "album", "sa": "bottom", "b": "date", "sb": "top"}, {"a": "cover", "sa": "right", "b": "title", "sb": "left"}, {"a": "visual", "sa": "top", "b": "upnext", "sb": "bottom"}], "spot": {"cover": "bl", "viz": "b", "visual": "br", "lyrics": "l"}}, {"show": {"cover": true, "title": true, "artist": true, "album": true, "date": true, "timeline": true, "lyrics": true, "upnext": false, "visual": false, "viz": true}, "filters": {"bw": false, "grain": false}, "lyricsLook": "bg", "lyricsYellow": false, "lyricsBrainrot": false, "size": {"cover": 1, "title": 1, "artist": 1, "album": 1, "date": 1, "timeline": 1, "lyrics": 1.3, "upnext": 1, "visual": 1, "viz": 1}, "align": {"cover": "left", "title": "left", "artist": "left", "album": "left", "date": "left", "timeline": "left", "lyrics": "center", "upnext": "right", "visual": "right", "viz": "center"}, "pos": {"cover": {"fx": 0.015625, "fy": 0.7777777777777778}, "title": {"fx": 0.090625, "fy": 0.7777777777777778}, "artist": {"fx": 0.090625, "fy": 0.8194444444444444}, "album": {"fx": 0.090625, "fy": 0.8611111111111112}, "date": {"fx": 0.090625, "fy": 0.9027777777777778}, "timeline": {"fx": 0.090625, "fy": 0.9444444444444444}, "lyrics": {"fx": 0.78125, "fy": 0.4166666666666667}, "upnext": {"fx": 0.828125, "fy": 0.8888888888888888}, "visual": {"fx": 0.828125, "fy": 0.7916666666666666}, "viz": {"fx": 0.4453125, "fy": 0.8333333333333334}}, "links": [{"a": "cover", "sa": "right", "b": "album", "sb": "left"}, {"a": "title", "sa": "bottom", "b": "artist", "sb": "top"}, {"a": "artist", "sa": "bottom", "b": "album", "sb": "top"}, {"a": "album", "sa": "bottom", "b": "date", "sb": "top"}, {"a": "date", "sa": "bottom", "b": "timeline", "sb": "top"}, {"a": "visual", "sa": "bottom", "b": "upnext", "sb": "top"}], "spot": {"cover": "bl", "lyrics": "c"}}, {"show": {"cover": false, "title": true, "artist": false, "album": false, "date": false, "timeline": false, "lyrics": false, "upnext": false, "visual": false, "viz": false}, "filters": {"bw": true, "grain": true}, "lyricsLook": "bg", "lyricsYellow": false, "lyricsBrainrot": false, "size": {"cover": 1, "title": 9.432529047812798, "artist": 1, "album": 1, "date": 1, "timeline": 2.8, "lyrics": 1, "upnext": 1, "visual": 3.4, "viz": 1}, "align": {"cover": "left", "title": "center", "artist": "left", "album": "left", "date": "left", "timeline": "left", "lyrics": "left", "upnext": "right", "visual": "left", "viz": "center"}, "pos": {"viz": {"fx": 0.49375, "fy": 0.18333333333333332}, "title": {"fx": 0.286317404722822, "fy": 0.4268775260814665}, "cover": {"fx": 0.2015625, "fy": 0.48055555555555557}, "artist": {"fx": 0.3125, "fy": 0.5013888888888889}, "album": {"fx": 0.3125, "fy": 0.5472222222222223}, "date": {"fx": 0.3125, "fy": 0.5916666666666667}, "visual": {"fx": 0.22109375, "fy": 0.525}, "timeline": {"fx": 0.1859375, "fy": 0.7166666666666667}, "lyrics": {"fx": 0.66484375, "fy": 0.44722222222222224}, "upnext": {"fx": 0.7109375, "fy": 0.7972222222222223}}, "links": [], "spot": {"title": "c"}}];
+  const SPOT_INDEX = { tl: 0, l: 1, bl: 2, t: 3, c: 4, b: 5, tr: 6, r: 7, br: 8 };
+  const STEP = { bottom: [0, 1], top: [0, -1], right: [1, 0], left: [-1, 0] };
+  // an old preset (parts placed by position, joined edge to edge) → blocks on the grid that look the same
+  function fromOld(o, W = 1280, H = 720) {
+    const shown = ORDER.filter((id) => o.show && o.show[id]);
+    const oldLinks = (o.links || []).filter((l) => shown.includes(l.a) && shown.includes(l.b));
+    const sp = spots(W, H);
+    const sq = {}, links = [], optOut = {}, prefer = new Set();
     const done = new Set();
+    const lookOf = (k) => (k === 'lyrics' ? o.lyricsLook : (o.looks || {})[k]);
     ORDER.forEach((root) => {
-      if (done.has(root) || !visible(root)) return;
-      const group = groupOf(root, links);
-      group.forEach((g) => done.add(g));
-      const placed = new Set([group[0]]);
-      let changed = true;
-      while (changed) {
-        changed = false;
-        links.forEach((l) => {
-          // parts grouped by drag-selecting keep their distance to each other
-          if (l.kind === 'fix') {
-            if (placed.has(l.a) && !placed.has(l.b) && group.includes(l.b)) { out[l.b] = { x: out[l.a].x + l.fx * W, y: out[l.a].y + l.fy * H }; placed.add(l.b); changed = true; }
-            else if (placed.has(l.b) && !placed.has(l.a) && group.includes(l.a)) { out[l.a] = { x: out[l.b].x - l.fx * W, y: out[l.b].y - l.fy * H }; placed.add(l.a); changed = true; }
-            return;
-          }
-          [[l.a, l.sa, l.b], [l.b, l.sb, l.a]].forEach(([a, side, b]) => {
-            if (!placed.has(a) || placed.has(b) || !group.includes(b)) return;
-            const P = out[a], ps = size[a], qs = size[b];
-            const Q = {};
-            // where along the shared edge: start (top / left), center, or end (bottom / right)
-            const legacy = { left: 'start', center: 'center', right: 'end' }[p.align[group[0]] || 'left'];
-            // joined parts line up by the group's alignment (left / middle / right, or top / middle / bottom side by side)
-            const al = legacy;
-            // the group's gap (0, 5, 20 ... 80px) sits between joined parts
-            const gap = (p.gap && p.gap[group[0]]) || 0;
-            if (side === 'bottom' || side === 'top') {
-              Q.y = side === 'bottom' ? P.y + ps.h + gap : P.y - qs.h - gap;
-              Q.x = al === 'start' ? P.x : al === 'end' ? P.x + ps.w - qs.w : P.x + ps.w / 2 - qs.w / 2;
-            } else {
-              Q.x = side === 'right' ? P.x + ps.w + gap : P.x - qs.w - gap;
-              Q.y = al === 'start' ? P.y : al === 'end' ? P.y + ps.h - qs.h : P.y + ps.h / 2 - qs.h / 2;
+      if (!shown.includes(root) || done.has(root)) return;
+      // the group, and where each part sits on a little grid of its own (joined below = one row down, and so on)
+      const cell = { [root]: [0, 0] };
+      const taken = (x, y) => Object.values(cell).some(([a, b]) => a === x && b === y);
+      let grew = true;
+      while (grew) {
+        grew = false;
+        oldLinks.forEach((l) => {
+          [[l.a, l.sa, l.b, 1], [l.b, l.sb, l.a, 1]].forEach(([a, side, b]) => {
+            if (!cell[a] || cell[b]) return;
+            let d = STEP[side];
+            if (l.kind === 'fix') {
+              const fx = a === l.a ? l.fx : -l.fx, fy = a === l.a ? l.fy : -l.fy;
+              d = Math.abs(fx * W) > Math.abs(fy * H) ? [Math.sign(fx) || 1, 0] : [0, Math.sign(fy) || 1];
             }
-            out[b] = Q;
-            placed.add(b);
-            changed = true;
+            if (!d) return;
+            let [x, y] = [cell[a][0] + d[0], cell[a][1] + d[1]];
+            while (taken(x, y)) { x += d[0]; y += d[1]; }
+            cell[b] = [x, y];
+            grew = true;
           });
         });
       }
-      const bb = bbox(group, out, size);
-      const spotKey = group.find((g) => p.spot[g]);
-      let dx = 0, dy = 0;
-      // a middle or right aligned group keeps its middle or right edge where it was set in the edit page,
-      // so longer or shorter real text (a song title) still sits where it was put
-      const rp = p.pos[group[0]];
-      if (!spotKey && rp && rp.gw != null && !(override && override[group[0]])) {
-        // which edge of the box stays put when the window or the text changes size: the one it was snapped to
-        // (anchor), otherwise the side of the window it sits on (left / middle / right third), so a box near the
-        // right grows and shrinks from its right edge, one near the bottom from its bottom edge
-        const third = (c) => (c < 1 / 3 ? 'start' : c > 2 / 3 ? 'end' : 'mid');
-        const an = p.anchor && p.anchor[group[0]];
-        const hx = an ? { left: 'start', center: 'mid', right: 'end' }[an] || 'start' : third(rp.gx + rp.gw / 2);
-        if (hx === 'mid') dx = (rp.gx + rp.gw / 2) * W - (bb.x + bb.w / 2);
-        else if (hx === 'end') dx = (rp.gx + rp.gw) * W - (bb.x + bb.w);
-        else dx = rp.gx * W - bb.x;
-        if (rp.gh != null) {
-          const vy = third(rp.gy + rp.gh / 2);
-          if (vy === 'mid') dy = (rp.gy + rp.gh / 2) * H - (bb.y + bb.h / 2);
-          else if (vy === 'end') dy = (rp.gy + rp.gh) * H - (bb.y + bb.h);
-          else dy = rp.gy * H - bb.y;
-        }
+      const g = Object.keys(cell);
+      g.forEach((k) => done.add(k));
+      const spotted = g.find((k) => o.spot && o.spot[k] && SPOT_INDEX[o.spot[k]] != null);
+      const si = spotted ? SPOT_INDEX[o.spot[spotted]] : null;
+      const h = spotted ? H_ALIGNS[Math.floor(si / 3)] : ((o.align || {})[root] || 'left');
+      const v = spotted ? V_ALIGNS[si % 3] : ((o.valign || {})[root] || 'top');
+      const cols = (k) => g.filter((j) => cell[j][0] === cell[k][0]);
+      // a part alone in its column (a cover beside a stack) moves to the row at the side the group is aligned to,
+      // as long as it still touches the stack: it's drawn the full height of the group either way
+      const rowsAll = g.map((k) => cell[k][1]);
+      if (new Set(rowsAll).size > 1) g.forEach((k) => {
+        if (cols(k).length !== 1) return;
+        const want = v === 'bottom' ? Math.max(...rowsAll) : v === 'top' ? Math.min(...rowsAll) : cell[k][1];
+        const [x] = cell[k];
+        const neighbour = g.some((j) => j !== k && cell[j][1] === want && Math.abs(cell[j][0] - x) === 1);
+        if (want !== cell[k][1] && neighbour && !taken(x, want)) cell[k] = [x, want];
+      });
+      const cx = g.map((k) => cell[k][0]), cy = g.map((k) => cell[k][1]);
+      const minX = Math.min(...cx), maxX = Math.max(...cx), minY = Math.min(...cy), maxY = Math.max(...cy);
+      // the block that holds the group's place: the one in the corner the group is aligned to
+      const tx = h === 'left' ? minX : h === 'right' ? maxX : Math.round((minX + maxX) / 2);
+      const ty = v === 'top' ? minY : v === 'bottom' ? maxY : Math.round((minY + maxY) / 2);
+      const near = (k) => Math.abs(cell[k][0] - tx) + Math.abs(cell[k][1] - ty);
+      const anchor = g.slice().sort((a, b) => near(a) - near(b) || (a === spotted ? -1 : 1))[0];
+      prefer.add(anchor);
+      let A;
+      if (spotted) A = { ...sp[si] };
+      else {
+        const rp = (o.pos || {})[root] || { fx: 0, fy: 0 };
+        // where the group's corner was (its saved outline, or the first part's top-left corner)
+        const fx = { left: 0, center: 0.5, right: 1 }[h], fy = { top: 0, middle: 0.5, bottom: 1 }[v];
+        // (no outline saved: a rough size of the part at full screen, times its size)
+        const EST = { cover: [76, 76], title: [160, 17], artist: [90, 14], album: [90, 14], date: [80, 14], timeline: [200, 14], lyrics: [220, 72], upnext: [180, 34], visual: [200, 34], viz: [176, 70] };
+        const k0 = (o.size || {})[root] || 1, e = EST[root] || [100, 20];
+        const gx = rp.gw != null ? rp.gx + fx * rp.gw : rp.fx + fx * e[0] * k0 / 1920, gy = rp.gh != null ? rp.gy + fy * rp.gh : rp.fy + fy * e[1] * k0 / 1080;
+        A = { x: Math.max(0, Math.min(W - G, snap(gx * W - G / 2))), y: Math.max(0, Math.min(H - G, snap(gy * H - G / 2))) };
       }
-      if (spotKey && !(override && override.__free)) {
-        const t = targets(bb.w, bb.h, W, H)[p.spot[spotKey]];
-        if (t) { dx = t.x - bb.x; dy = t.y - bb.y; }
-      }
-      // keep the whole group inside the window
-      const nx = Math.max(0, Math.min(W - bb.w, bb.x + dx)), ny = Math.max(0, Math.min(H - bb.h, bb.y + dy));
-      dx = nx - bb.x; dy = ny - bb.y;
-      group.forEach((g) => { out[g] = { x: out[g].x + dx, y: out[g].y + dy }; });
+      g.forEach((k) => {
+        sq[k] = { x: A.x + (cell[k][0] - cell[anchor][0]) * G, y: A.y + (cell[k][1] - cell[anchor][1]) * G };
+        const look = lookOf(k);
+        optOut[k] = {
+          align: h, valign: v, size: Math.round(((o.size || {})[k] || 1) * 100) / 100,
+          font: (o.fonts || {})[k] === 'head' ? 'Head' : (o.fonts || {})[k] === 'body' ? 'Body' : undefined,
+          backdrop: look === 'bg' ? 'Black box' : look === 'shadow' || look === 'outline' ? 'Shadow' : 'Nothing',
+        };
+        const cs = (o.cases || {})[k];
+        if (cs) optOut[k].caps = cs === 'upper' ? 'All caps' : 'No caps';
+        if (k === 'lyrics') optOut[k].lstyle = o.lyricsBrainrot ? 'Brainrot' : '3 lines';
+      });
+      // joined: every two blocks of the group that touch side by side
+      g.forEach((a, i) => g.slice(i + 1).forEach((b) => { if (touching(sq[a], sq[b])) links.push([a, b]); }));
     });
+    const f = o.filters || {};
+    return { v: 2, blocks: toPlaces(sq, links, W, H, prefer), links, opt: optOut, filter: f.bw && f.grain ? 'Grain/mono' : f.bw ? 'Mono' : f.grain ? 'Grain' : 'Nothing' };
+  }
+  // a fourth preset to play with: a few blocks around the screen
+  function testPreset() {
+    const sq = { title: { x: 320, y: 420 }, artist: { x: 760, y: 300 }, album: { x: 760, y: 320 }, lyrics: { x: 640, y: 100 }, viz: { x: 960, y: 560 } };
+    const links = [['artist', 'album']];
+    return { v: 2, blocks: toPlaces(sq, links, 1280, 720), links, opt: {}, filter: 'Nothing' };
+  }
+  function defaults() {
+    return [...DEFAULT_PRESETS.map((o) => fromOld(o)), testPreset()];
+  }
+  // make sure a saved preset is one the current version can use (an old one is turned into blocks)
+  function repair(p, fallback) {
+    if (!p || typeof p !== 'object') return JSON.parse(JSON.stringify(fallback));
+    if (p.v !== 2) return fromOld(p);
+    const out = { v: 2, blocks: {}, links: [], opt: {}, filter: FILTERS.includes(p.filter) ? p.filter : 'Nothing' };
+    Object.entries(p.blocks || {}).forEach(([k, b]) => { if (ORDER.includes(k) && b && typeof b === 'object') out.blocks[k] = b; });
+    // a block placed next to one that's gone holds its own place again
+    Object.keys(out.blocks).forEach((k) => { const r = out.blocks[k].rel; if (r && !out.blocks[r.to]) out.blocks[k] = { u: 0.5, v: 0.5 }; });
+    out.links = (p.links || []).filter((l) => Array.isArray(l) && out.blocks[l[0]] && out.blocks[l[1]]);
+    Object.entries(p.opt || {}).forEach(([k, o]) => { if (ORDER.includes(k) && o && typeof o === 'object') out.opt[k] = o; });
     return out;
   }
 
-  function measure(parts) {
-    const size = {};
-    ORDER.forEach((id) => {
-      const el = parts[id];
-      if (!el || el.style.display === 'none') return;
-      size[id] = { w: el.offsetWidth, h: el.offsetHeight };
-    });
-    return size;
-  }
-
-  // measure and place, then make any text part that would run past the right edge of the window
-  // narrower so it goes onto more lines, and place again
-  function fit(parts, p, W, H, override, opts) {
-    TEXT_PARTS.forEach((id) => { if (parts[id] && id !== 'lyrics') parts[id].style.maxWidth = ''; });
-    // a text part's box: the size set by dragging its corner (or, on the visual page, the size it had in the
-    // edit page). The text keeps its font size and goes onto more lines when the box is narrower than it
-    TEXT_PARTS.forEach((id) => {
-      const el = parts[id];
-      if (!el || id === 'lyrics' || id === 'timeline') return;
-      const set = p.box && p.box[id];
-      const w = set && set.w;
-      el.style.width = w && p.show[id] ? w * W + 'px' : '';
-      el.style.minHeight = set && set.h && p.show[id] ? set.h * H + 'px' : ''; // no w or h: that side hugs the text
-      el.classList.toggle('boxed', !!(w && p.show[id]));
-      // hug width: the box follows the text, which stays on one line however long it gets
-      el.classList.toggle('hug-w', !w);
-    });
-    if (parts.lyrics) parts.lyrics.classList.toggle('hug-w', !(p.box && p.box.lyrics && p.box.lyrics.w));
-    // brainrot: the word block is stretched to fill the lyrics box; the box's width sets how big the words are
-    if (parts.lyrics) {
-      const rot = parts.lyrics.querySelector('.rot');
-      const set = p.box && p.box.lyrics;
-      const bw = set ? set.w : (opts && opts.boxes && p.pos.lyrics && p.pos.lyrics.bw);
-      if (rot && p.lyricsBrainrot && bw) {
-        const w = bw * W;
-        rot.style.width = w + 'px';
-        rot.style.fontSize = (22 * w / 150) + 'px';
-        rot.style.minHeight = set ? set.h * H + 'px' : '';
-      } else if (rot) { rot.style.width = ''; rot.style.fontSize = ''; rot.style.minHeight = ''; }
-    }
-    // the lyrics: a set box width holds their lines (on the visual page the lyrics code sets it as lines change)
-    // and its height decides how many lines show at once (lines that don't fit whole are hidden)
-    if (parts.lyrics && p.box && p.box.lyrics && !(opts && opts.boxes)) {
-      const lb = parts.lyrics.querySelector('.lyrics');
-      if (lb) {
-        lb.style.width = p.box.lyrics.w ? p.box.lyrics.w * W + 'px' : '';
-        lb.style.height = p.lyricsBrainrot || !p.box.lyrics.h ? '' : p.box.lyrics.h * H + 'px';
-        lb.style.overflow = p.lyricsBrainrot || !p.box.lyrics.h ? '' : 'hidden';
-      }
-    } else if (parts.lyrics && !(opts && opts.boxes)) {
-      const lb = parts.lyrics.querySelector('.lyrics');
-      if (lb) { lb.style.width = ''; lb.style.height = ''; lb.style.overflow = ''; }
-    }
-    let size = measure(parts);
-    let pos = solve(p, size, W, H, override);
-    const h0 = {};
-    Object.keys(size).forEach((k) => { h0[k] = size[k].h; });
-    // a few rounds, since narrowing a part can move its group
-    for (let round = 0; round < 3; round++) {
-      let again = false;
-      TEXT_PARTS.forEach((id) => {
-        if (id === 'lyrics' || !parts[id] || !size[id] || !pos[id]) return;
-        if (parts[id].classList.contains('hug-w')) return; // hugging text never wraps
-        if (pos[id].x + size[id].w > W - 20 + 0.5) {
-          const cur = parseFloat(parts[id].style.maxWidth) || size[id].w;
-          parts[id].style.maxWidth = Math.max(120, Math.min(cur, W - 20 - Math.max(20, pos[id].x))) + 'px';
-          again = true;
-        }
-      });
-      if (!again) break;
-      size = measure(parts);
-      pos = solve(p, size, W, H, override);
-    }
-    // real text is longer or shorter than the sample: nothing in a group may end up on top of something else.
-    // A part in the same row is pushed to its right, otherwise below it (plus the group's gap)
-    const links0 = p.links.filter((l) => size[l.a] && size[l.b] && p.show[l.a] && p.show[l.b]);
-    const seen = new Set();
-    const groups = [];
-    ORDER.forEach((id) => {
-      if (seen.has(id) || !p.show[id] || !size[id] || !pos[id]) return;
-      const g = groupOf(id, links0).filter((k) => size[k] && pos[k] && p.show[k]);
-      g.forEach((k) => seen.add(k));
-      groups.push(g);
-    });
-    const hit = (a, b, A, B) => A[a].x < B[b].x + size[b].w - 0.5 && A[a].x + size[a].w > B[b].x + 0.5 && A[a].y < B[b].y + size[b].h - 0.5 && A[a].y + size[a].h > B[b].y + 0.5;
-    groups.forEach((g) => {
-      if (g.length < 2) return;
-      const gap = (p.gap && p.gap[g[0]]) || 0;
-      const order = [...g].sort((a, b) => pos[a].y - pos[b].y || pos[a].x - pos[b].x);
-      for (let round = 0; round < 4; round++) {
-        let moved = false;
-        order.forEach((k, i) => order.slice(0, i).forEach((o) => {
-          if (!hit(k, o, pos, pos)) return;
-          // same row (tops close together): goes to its right; otherwise: goes under it
-          if (Math.abs(pos[k].y - pos[o].y) < Math.min(size[k].h, size[o].h) / 2) pos[k] = { x: pos[o].x + size[o].w + gap, y: pos[k].y };
-          else pos[k] = { x: pos[k].x, y: pos[o].y + size[o].h + gap };
-          moved = true;
-        }));
-        if (!moved) break;
-      }
-    });
-    // groups side by side don't run into each other either (not while something is being dragged)
-    if (!override) {
-      const gb = groups.map((g) => ({ g, b: bbox(g, pos, size) })).sort((a, b) => a.b.x - b.b.x);
-      gb.forEach((cur, i) => gb.slice(0, i).forEach((o) => {
-        const B = cur.b, O = o.b;
-        const overlap = B.x < O.x + O.w && B.x + B.w > O.x && B.y < O.y + O.h && B.y + B.h > O.y;
-        if (!overlap || B.x < O.x + O.w / 2) return;
-        const dx = O.x + O.w + 10 - B.x;
-        if (B.x + B.w + dx > W) return; // no room to the right: leave it
-        cur.g.forEach((k) => { pos[k] = { x: pos[k].x + dx, y: pos[k].y }; });
-        B.x += dx;
-      }));
-    }
-    // and every group stays inside the window
-    groups.forEach((g) => {
-      const bb = bbox(g, pos, size);
-      const dx = Math.max(0, Math.min(W - bb.w, bb.x)) - bb.x, dy = Math.max(0, Math.min(H - bb.h, bb.y)) - bb.y;
-      if (dx || dy) g.forEach((k) => { pos[k] = { x: pos[k].x + dx, y: pos[k].y + dy }; });
-    });
-    // a part that went onto more lines got taller: whatever sits under it in its group moves down by as much
-    const links = p.links.filter((l) => size[l.a] && size[l.b] && p.show[l.a] && p.show[l.b]);
-    Object.keys(h0).forEach((id) => {
-      const dh = size[id] ? size[id].h - h0[id] : 0;
-      if (dh <= 0.5 || !pos[id]) return;
-      const g = groupOf(id, links).filter((k) => pos[k] && size[k]);
-      const below = g.filter((k) => k !== id && pos[k].y >= pos[id].y + h0[id] - 2
-        && pos[k].x < pos[id].x + size[id].w && pos[k].x + size[k].w > pos[id].x);
-      below.forEach((k) => { pos[k] = { x: pos[k].x, y: pos[k].y + dh }; });
-      // and the whole group stays inside the window
-      const bb = bbox(g, pos, size);
-      const up = Math.max(0, bb.y + bb.h - H);
-      if (up) g.forEach((k) => { pos[k] = { x: pos[k].x, y: Math.max(0, pos[k].y - up) }; });
-    });
-    // the group's alignment is a rule, kept whatever the text is: parts stacked in a column line up
-    // left / middle / right, and columns side by side line up top / middle / bottom
-    groups.forEach((g) => {
-      if (g.length < 2) return;
-      const root = g[0];
-      const al = (p.align && p.align[root]) || 'left';
-      const va = p.valign && p.valign[root];
-      const ox = (a, b) => pos[a].x < pos[b].x + size[b].w - 1 && pos[a].x + size[a].w > pos[b].x + 1;
-      const col = {};
-      g.forEach((k) => { col[k] = k; });
-      const cf = (k) => (col[k] === k ? k : (col[k] = cf(col[k])));
-      g.forEach((a) => g.forEach((b) => { if (a !== b && ox(a, b)) col[cf(a)] = cf(b); }));
-      const cols = {};
-      g.forEach((k) => { (cols[cf(k)] = cols[cf(k)] || []).push(k); });
-      const blocks = Object.values(cols);
-      blocks.forEach((c) => {
-        if (c.length < 2) return;
-        const bb = bbox(c, pos, size);
-        c.forEach((k) => {
-          const x = al === 'center' ? bb.x + bb.w / 2 - size[k].w / 2 : al === 'right' ? bb.x + bb.w - size[k].w : bb.x;
-          pos[k] = { x, y: pos[k].y };
-        });
-      });
-      if (va && blocks.length > 1) {
-        const bl = blocks.map((c) => ({ c, b: bbox(c, pos, size) }));
-        // blocks that share some height form a row
-        const row = bl.map((_, i) => i);
-        const rf = (i) => (row[i] === i ? i : (row[i] = rf(row[i])));
-        bl.forEach((A, i) => bl.forEach((B, j) => { if (i !== j && A.b.y < B.b.y + B.b.h - 1 && A.b.y + A.b.h > B.b.y + 1) row[rf(i)] = rf(j); }));
-        const rows = {};
-        bl.forEach((x, i) => { (rows[rf(i)] = rows[rf(i)] || []).push(x); });
-        Object.values(rows).forEach((r) => {
-          if (r.length < 2) return;
-          const top = Math.min(...r.map((x) => x.b.y)), bot = Math.max(...r.map((x) => x.b.y + x.b.h));
-          r.forEach((x) => {
-            const y = va === 'top' ? top : va === 'bottom' ? bot - x.b.h : (top + bot) / 2 - x.b.h / 2;
-            const dy = y - x.b.y;
-            x.c.forEach((k) => { pos[k] = { x: pos[k].x, y: pos[k].y + dy }; });
-          });
-        });
-      }
-      // still inside the window
-      const bb = bbox(g, pos, size);
-      const dx = Math.max(0, Math.min(W - bb.w, bb.x)) - bb.x, dy = Math.max(0, Math.min(H - bb.h, bb.y)) - bb.y;
-      if (dx || dy) g.forEach((k) => { pos[k] = { x: pos[k].x + dx, y: pos[k].y + dy }; });
-    });
-    return { size, pos };
-  }
-
-  function place(parts, pos) {
-    ORDER.forEach((id) => {
-      const el = parts[id], q = pos[id];
-      if (!el || !q) return;
-      el.style.transform = 'translate(' + Math.round(q.x) + 'px, ' + Math.round(q.y) + 'px)';
-    });
-  }
-
-  window.VZ = { setScale, fit, TEXT_PARTS, fontOf, caseOf, ORDER, ITEMS, KEYS, SIZES, defaults, repair, buildPart, styleParts, targets, groupOf, bbox, solve, measure, place };
+  window.VZ = {
+    ORDER, ITEMS, LABEL, CATALOG, TEXT_PARTS, G, H_ALIGNS, V_ALIGNS, SIZES, COLOURS, FONTS, WEIGHTS, BACKDROPS, LSTYLES, FILTERS, CAPS, WRAPS,
+    opt, lyricRows, spots, snap, touching, groupOf, squares, toPlaces, anchorOf, arrange, place, styleParts, buildPart, defaults, repair, fromOld,
+  };
 })();

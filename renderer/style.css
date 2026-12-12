@@ -113,7 +113,7 @@ body.screen-start #start, body.screen-stage #stage, body.screen-edit #edit { dis
 .part .cover { width: calc(76px * var(--k)); height: calc(76px * var(--k)); background: #1c1c1c center / cover no-repeat; display: flex; align-items: center; justify-content: center; }
 /* a music-note icon marks the cover on the edit page until a real cover is there */
 .part .cover .cover-icon { display: none; width: 40%; height: 40%; fill: #5c5c5c; shape-rendering: crispEdges; }
-#edit .part .cover:not(.has-art) .cover-icon { display: block; }
+
 .part .timeline { display: flex; align-items: center; gap: calc(10px * var(--k)); }
 .part.time-left .timeline { flex-direction: row-reverse; }
 .part .bar { width: calc(160px * var(--k)); height: 2px; background: var(--track); }
@@ -128,13 +128,13 @@ body.screen-start #start, body.screen-stage #stage, body.screen-edit #edit { dis
 .part .rot .rot-tr { display: none; font-size: 0.6em; text-transform: none; text-align: left; }
 .part .rot.translated .rot-tr { display: block; }
 .part .lyrics .dim { opacity: 1; }
-#edit .part .lyr-track p:nth-child(5) { display: none; }
+
 .part .lyrics span { display: inline-block; line-height: 1.2; }
 .part.look-bg .lyrics span { background: #000; color: #fff; }
 .part.look-outline .lyrics span { text-shadow: calc(-1.5px * var(--k)) calc(-1.5px * var(--k)) 0 #000, calc(1.5px * var(--k)) calc(-1.5px * var(--k)) 0 #000,
   calc(-1.5px * var(--k)) calc(1.5px * var(--k)) 0 #000, calc(1.5px * var(--k)) calc(1.5px * var(--k)) 0 #000, 0 calc(-1.5px * var(--k)) 0 #000,
   0 calc(1.5px * var(--k)) 0 #000, calc(-1.5px * var(--k)) 0 0 #000, calc(1.5px * var(--k)) 0 0 #000; }
-#edit .part.yellow .lyrics .now span { color: #ffd400; }
+
 /* lyrics move up at a steady speed when the line changes */
 .part .viz { display: flex; align-items: flex-end; gap: 1px; padding: 2px 0; } /* 1px between the squares */
 .part .viz .vc { display: flex; flex-direction: column-reverse; gap: 1px; }
@@ -144,36 +144,10 @@ body.screen-start #start, body.screen-stage #stage, body.screen-edit #edit { dis
 .part.a-right .col, .part.a-right .lyr-track { align-items: flex-end; text-align: right; }
 
 /* ---------- edit page ---------- */
-#edit { background: #333333; }
-#edit .part { pointer-events: auto; cursor: grab; touch-action: none; --ink: #fff; --muted: #a6a6a6; --track: rgba(255,255,255,0.25); }
-#edit .part.dragging { cursor: grabbing; z-index: 2; }
-#edit.settings-on .part { opacity: 0.35; pointer-events: none; }
-.part .conn { position: absolute; width: 10px; height: 10px; background: #fff; opacity: 0; pointer-events: none; }
-.part .conn.lit { opacity: 0; } /* the small join squares stay hidden; the dashed outline shows where a part will join */
-.part .conn.top { left: calc(50% - 5px); top: -5px; } .part .conn.bottom { left: calc(50% - 5px); bottom: -5px; }
-.part .conn.left { left: -5px; top: calc(50% - 5px); } .part .conn.right { right: -5px; top: calc(50% - 5px); }
-.part .block { position: absolute; left: calc(50% - 10px); top: calc(50% - 10px); width: 20px; height: 20px; border: 2px solid #fff; cursor: move; z-index: 3; }
-.part .block.snapped { border-width: 5px; }
-.part .sizer { position: absolute; right: -5px; top: -5px; width: 10px; height: 10px; background: #fff; cursor: nesw-resize; touch-action: none; z-index: 4; }
-.part .sizer svg, .part .aligner svg { display: block; width: 10px; height: 10px; fill: #fff; shape-rendering: crispEdges; }
-.part .aligner { position: absolute; right: -5px; bottom: -5px; width: 10px; height: 10px; display: block; z-index: 4; }
-.part .size-tag { position: absolute; right: -10px; top: -30px; font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap; }
-#edit.settings-on .part .block, #edit.settings-on .part .sizer, #edit.settings-on .part .aligner { display: none; }
-.guide { position: absolute; background: #fff; pointer-events: none; }
 
-#settings { position: absolute; inset: 0; background: #000; padding: 90px 20px 20px 90px; display: none; gap: 100px; z-index: 4; }
-#edit.settings-on #settings { display: flex; }
-#settings .col { display: flex; flex-direction: column; gap: 2px; }
-#settings .head { margin: 0 0 8px; font-size: 11px; font-weight: 600; color: #a6a6a6; }
-#settings .gap { height: 12px; }
-
-#help { position: absolute; inset: 0; background: #000; display: none; z-index: 9; cursor: pointer; overflow: hidden; }
-#edit.help-on #help { display: block; }
-.help-box { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: 0 0; font-size: 12px; line-height: 1.4; }
-.help-box svg { position: absolute; inset: 0; }
-.help-notes p { position: absolute; margin: 0; }
-.help-title { position: absolute; left: 0; top: 0; margin: 0 0 0 -0.07em; font-family: 'Syne', sans-serif; font-weight: 800; font-size: 20px;
-  line-height: 1; text-transform: uppercase; text-box: trim-both cap alphabetic; }
+ /* the small join squares stay hidden; the dashed outline shows where a part will join */
+ 
+ 
 
 /* while YouTube plays an ad: hide it, show the loading squares with a label above */
 #ad-label { position: absolute; left: 50%; top: calc(50% - 30px); transform: translateX(-50%); display: none;
@@ -201,74 +175,18 @@ body.screen-start #start, body.screen-stage #stage, body.screen-edit #edit { dis
 .part.look-shadow .lyrics span, .part.brainrot.look-shadow .lyrics .rot { color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.6); }
 
 /* edit page: tools only on the part (group) under the mouse */
-#edit .part .block, #edit .part .sizer, #edit .part .aligner { opacity: 0; pointer-events: none; }
-#edit .part.hot .block, #edit .part.hot .sizer, #edit .part.hot .aligner { opacity: 1; pointer-events: auto; }
-#edit .part .aligner.off { display: none; }
-#settings .sub { margin: 0 0 6px; font-size: 11px; font-weight: 600; color: #fff; }
 
 /* new layout: every part has an outline that shows when the mouse gets near (a wide invisible area around it) */
-#edit .part .hit { position: absolute; inset: 0; }
-#edit .part .outline { position: absolute; inset: 0; border: 1px solid #fff; opacity: 0; pointer-events: none; }
-#edit .part.hot .outline { opacity: 1; }
-#edit .part.hot { z-index: 3; }
-#edit.settings-on .part .hit, #edit.settings-on .part .outline { display: none; }
 
 /* ===== edit page, fresh layout: one outline per group, tools on the group ===== */
-#edit .part .block, #edit .part .sizer, #edit .part .aligner, #edit .part .outline, #edit .part .size-tag { display: none !important; }
-#group-tools { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
-.gframe { position: absolute; border: 1px solid #fff; pointer-events: none; }
-.gframe.idle { border-color: #6e6e6e; }
-.gletter { position: absolute; font-size: 11px; font-weight: 700; line-height: 13px; color: #6e6e6e; pointer-events: none; }
-.gletter.hot { color: #fff; }
-.gtool { position: absolute; pointer-events: auto; }
-.gblock { width: 20px; height: 20px; border: 2px solid #fff; cursor: move; touch-action: none; }
-.gblock.snapped { border-width: 5px; }
-.gsize { width: 10px; height: 10px; background: #fff; cursor: nesw-resize; touch-action: none; }
-.galign, .gsplit { width: 10px; height: 10px; display: block; }
-.galign svg, .gsplit svg { display: block; width: 10px; height: 10px; fill: #fff; shape-rendering: crispEdges; }
-.gtag { position: absolute; font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap; pointer-events: none; }
-.corner-btn { position: absolute; width: 20px; height: 20px; z-index: 10; }
-.corner-btn svg { display: block; width: 20px; height: 20px; fill: #fff; shape-rendering: crispEdges; }
-.t-corner-top { left: 40px; top: 40px; }
-.t-corner-bottom { left: 40px; bottom: 40px; }
-#e-trash.over svg { transform: scale(1.6); transform-origin: 0 100%; }
+
 /* + list: a black bar runs down the left edge under the +, its squares stacked flush on it, labels beside it on black */
-#add-panel { position: absolute; left: 0; top: 20px; display: none; flex-direction: column; gap: 0; z-index: 11; }
-#edit.add-open #add-panel { display: flex; }
-#add-panel .row { display: flex; align-items: center; gap: 10px; height: 20px; padding: 0; text-align: left; color: #fff; }
-#add-panel .row .box { width: 20px; height: 20px; flex: none; background: #000; }
-#add-panel .row.on .box { background: #fff; }
-#add-panel .row .lbl { font-size: 13px; line-height: 1.25; background: #000; white-space: nowrap; }
-#add-panel .bar { width: 20px; height: 20px; background: #000; }
-#add-panel .row.head .box { background: #000; }
-#add-panel .row.head .lbl { color: #a6a6a6; }
-#lyric-menu { position: absolute; display: none; flex-direction: column; gap: 2px; background: #000; z-index: 11; }
-#edit.lyrics-open #lyric-menu { display: flex; }
+
 /* Brainrot as a lyric style: the narrow off-white block from the video */
 
-
-#filter-tag { position: absolute; margin: 0; transform: translateX(-50%); font-size: 13px; line-height: 1.25; color: #fff; background: #000; white-space: nowrap; pointer-events: none; opacity: 0; z-index: 12; }
-#filter-tag.on { opacity: 1; }
-
 /* toolbar: spread evenly from the top-left corner to just before the Exit square */
-#toolbar { position: absolute; left: 0; top: 0; width: calc(50% - 30px); height: 20px; display: flex; justify-content: space-between; z-index: 10; }
-#toolbar .tool, #seltools .tool { position: relative; width: 20px; height: 20px; flex: none; }
-#toolbar .tool svg, #seltools .tool svg { display: block; width: 20px; height: 20px; fill: #fff; shape-rendering: crispEdges; }
-#toolbar .tool:disabled svg, #seltools .tool:disabled svg { fill: #5c5c5c; }
-.t-tool { left: 0; top: 30px; }
-#e-trash.over svg { transform: scale(1.4); transform-origin: 50% 0; }
+
 /* filter button: a small square of picture that shows the filter */
-#e-filter .swatch { position: absolute; inset: 0; overflow: hidden; }
-#e-filter .pic { position: absolute; inset: 0; background: linear-gradient(160deg, #1b2a33 0%, #3a2f45 40%, #b0532e 75%, #e9a25a 100%); }
-#edit.f-bw #e-filter .pic { filter: grayscale(1) contrast(1.35); }
-#edit.f-film #e-filter .pic { filter: url(#film-grade) saturate(0.95); }
-#edit.f-film.f-bw #e-filter .pic { filter: url(#film-grade) grayscale(1) contrast(1.35); }
-#e-filter .grain-copy { position: absolute; inset: 0; opacity: 0; mix-blend-mode: overlay; background-image: var(--grain-img); background-size: 60px; }
-#edit.f-film #e-filter .grain-copy { opacity: 0.9; }
-#marquee { position: absolute; border: 1px dashed #fff; display: none; pointer-events: none; z-index: 6; }
-#marquee.on { display: block; }
-.gframe.target { border-style: dashed; }
-#seltools .tool svg.arrow { shape-rendering: geometricPrecision; }
 
 /* song name, artist, album, date and timeline: the same looks as the lyrics (block, outline, shadow) */
 .part.look-bg .title, .part.look-bg .muted { background: #000; }
@@ -293,7 +211,7 @@ body.screen-start #start, body.screen-stage #stage, body.screen-edit #edit { dis
 .part.c-lower { text-transform: lowercase; }
 /* nothing runs off the screen: text that's too wide for the window goes onto another line */
 .part { max-width: calc(100vw - 40px); }
-#edit .part { max-width: calc(100% - 40px); }
+
 .part .title, .part .muted, .part .strong { white-space: normal; overflow-wrap: break-word; }
 .part .title-box { max-width: 100%; }
 .part .title-track { display: inline-flex; max-width: 100%; }
@@ -306,23 +224,13 @@ body.screen-start #start, body.screen-stage #stage, body.screen-edit #edit { dis
 #stage.cover-fill #fallback-art { left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto; transform: none; box-shadow: none; }
 
 /* the selection's tools: top right, from the Exit square to the right edge, only while something is selected */
-#seltools { position: absolute; right: 0; top: 0; width: calc(50% - 30px); height: 20px; display: none; justify-content: space-between; z-index: 10; }
-#edit.has-sel #seltools { display: flex; }
-#seltools .tool:last-child .tip, #seltools .tool:nth-last-child(2) .tip { left: auto; right: 0; }
 
 /* letter buttons (font, caps, group) */
-#seltools .tool .glyph { display: block; width: 20px; height: 20px; line-height: 20px; text-align: center; color: #fff;
-  font-family: 'Instrument Sans', system-ui, sans-serif; font-weight: 600; font-size: 19px; letter-spacing: 0; }
-#seltools .tool .glyph.small { font-size: 13px; letter-spacing: -0.02em; }
-#seltools .tool:disabled .glyph { color: #5c5c5c; }
 
 /* top row on the start and edit pages, same as the visual page; the edit toolbars sit one row lower to make room */
 .top-row { position: absolute; inset: 0 0 auto 0; height: 20px; z-index: 12; pointer-events: none; }
 .top-row .handle-row, .top-row .ctl { pointer-events: auto; }
 /* toolbars share the row with the middle square and minimize / maximize / close (the selection's stops short of those) */
-#toolbar, #seltools { top: 0; }
-#seltools { right: 80px; width: calc(50% - 110px); }
-#seltools .tool:last-child .tip, #seltools .tool:nth-last-child(2) .tip { right: 0; }
 
 /* a lyric line too long for the window wraps onto a second line */
 .part .lyrics .lyr-track span { white-space: normal; max-width: 100%; }
@@ -334,26 +242,14 @@ body.screen-start #start, body.screen-stage #stage, body.screen-edit #edit { dis
 .part.boxed.a-right .title-box, .part.boxed.a-right .col { text-align: right; align-items: flex-end; }
 
 /* invisible grab strips along a selected box's sides and corners */
-.gtool.ghandle { position: absolute; background: transparent; pointer-events: auto; touch-action: none; z-index: 2; }
 
 /* the size slider under the Size button */
-#size-pop { position: absolute; width: 20px; height: 160px; display: none; z-index: 13; cursor: ns-resize; touch-action: none; }
-#edit.size-open #size-pop { display: block; }
-#size-pop .track { position: absolute; left: 9px; top: 0; width: 2px; height: 160px; background: #fff; }
-#size-pop .knob { position: absolute; left: 0; width: 20px; height: 10px; margin-top: -5px; background: #fff; }
 
 /* brainrot: the word block always sits in the middle of the lyrics box */
 .part.brainrot .lyrics .rot { margin-left: auto; margin-right: auto; }
 .part.brainrot .lyrics { display: flex; flex-direction: column; justify-content: center; }
 
 /* the two toolbars swapped: the selection's tools on the left, add / bin / filter / undo / redo on the right */
-#seltools { left: 0; right: auto; width: calc(50% - 30px); }
-#toolbar { left: auto; right: 80px; width: calc(50% - 110px); }
-#add-panel { left: calc(50% + 30px); }
-#seltools .tool:last-child .tip, #seltools .tool:nth-last-child(2) .tip { left: 0; right: auto; }
-#toolbar .tool:last-child .tip, #toolbar .tool:nth-last-child(2) .tip { left: auto; right: 0; }
-
-#size-pop .spot { position: absolute; left: 5px; width: 10px; height: 2px; margin-top: -1px; background: #fff; }
 
 /* hug width: the box follows the text, which stays on one line however long it gets */
 .part.hug-w { max-width: none; }
@@ -371,3 +267,88 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 #media-panel .yt-account { margin-top: 10px; }
 /* the video and the cover stay underneath everything else on the page (song info, lyrics, controls) */
 #visual { z-index: 0; }
+
+/* ======================================================================
+   EDIT PAGE — blocks on a 20px grid
+   ====================================================================== */
+#edit { background: #1e1e1e; touch-action: none; }
+#edit .part { --ink: #fff; --muted: #a6a6a6; --track: rgba(255,255,255,0.25); pointer-events: none; }
+#edit .part .cover:not(.has-art) .cover-icon { display: block; }
+#edit-parts { z-index: 1; }
+#edit-ui { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+#edit-ui > * { position: absolute; }
+/* the filter on the edit page: grain over the background (black & white shows on the video) */
+#edit-grain { position: absolute; inset: 0; pointer-events: none; opacity: 0; background-image: var(--grain-img); background-size: 300px; mix-blend-mode: overlay; }
+#edit.f-grain #edit-grain { opacity: 0.6; }
+/* a block: a red square outline, filled red while highlighted (or while something dragged next to it would join it) */
+.eblock { width: 20px; height: 20px; padding: 0; border: 0; outline: 2px solid #ff2a2a; outline-offset: -1px; background: transparent;
+  pointer-events: auto; cursor: pointer; touch-action: none; z-index: 5; }
+.eblock.lit { background: #ff2a2a; }
+.eblock.dragging { cursor: grabbing; z-index: 6; }
+/* spots: block-sized squares of grey pixel mesh; guide lines along the highlighted block's edges */
+.espot { width: 20px; height: 20px; background: repeating-conic-gradient(#6b6b6b 0 25%, transparent 0 50%) 0 0 / 2px 2px; pointer-events: none; }
+.eline { background: #3a3a3a; pointer-events: none; }
+.eline.h { left: 0; width: 100%; height: 1px; }
+.eline.v { top: 0; height: 100%; width: 1px; }
+/* joined blocks: a black line between their middles, and a black mesh seam where two filled squares meet */
+.econn { background: #000; pointer-events: none; z-index: 7; }
+.eseam { background: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 2px 2px; pointer-events: none; z-index: 7; }
+.ebox { border: 1px solid #6b6b6b; pointer-events: none; z-index: 8; }
+/* the rows of buttons for what's highlighted (and the background), on black mesh like the Add/Remove list */
+.erow { display: flex; align-items: center; height: 20px; pointer-events: auto; z-index: 15; transition: top 0.15s;
+  background: conic-gradient(transparent 0 25%, #000 0 100%) 0 0 / 2px 2px, rgba(0,0,0,0.6); }
+.ebtn { position: relative; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; }
+.ebtn svg { display: block; }
+.eicon { display: block; width: 20px; height: 20px; box-sizing: border-box; }
+.eglyph { display: block; font-size: 16px; line-height: 20px; color: #fff; }
+.esize { width: 40px; text-align: center; font-size: 12px; line-height: 20px; color: #fff; }
+.ctip { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); font-size: 12px; line-height: 16px; color: #fff;
+  white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.12s; }
+.ebtn:hover .ctip, .ebtn:focus-visible .ctip { opacity: 1; }
+/* the Add/Remove list */
+.elist { left: 50%; top: 40px; transform: translateX(-50%); width: 520px; display: flex; align-items: flex-start; gap: 20px; padding: 16px 20px;
+  background: conic-gradient(transparent 0 25%, #000 0 100%) 0 0 / 2px 2px, rgba(0,0,0,0.6); pointer-events: auto; z-index: 20; }
+.ecol { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.ehead { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #6b6b6b; }
+.eitem { display: inline-flex; align-self: flex-start; align-items: center; gap: 10px; margin: 0 -6px; padding: 5px 6px; font-size: 14px; color: #fff; text-align: left; }
+.ebox-c { width: 12px; height: 12px; flex: none; background: repeating-conic-gradient(#6b6b6b 0 25%, transparent 0 50%) 0 0 / 2px 2px; }
+.ebox-c.on { background: #ff2a2a; }
+.eitem:not(.nohover):hover .ebox-c { background: #fff; }
+/* the edge buttons: names always showing, no black behind them; Reset turned to read upward above it, Preset downward below it */
+#edit .ctl { transition: left 0.15s, top 0.15s; }
+#edit .ctl .tip { background: none; font-size: 12px; }
+#edit .tip.t-side { left: 30px; top: 50%; transform: translateY(-50%); }
+#edit .tip.t-left { right: 30px; top: 50%; transform: translateY(-50%); }
+#edit .tip.t-up { left: 50%; bottom: 30px; writing-mode: vertical-rl; transform: translateX(-50%) rotate(180deg); }
+#edit .tip.t-down { left: 50%; top: 30px; writing-mode: vertical-rl; transform: translateX(-50%); }
+#edit.flying .tip { opacity: 0 !important; }
+
+/* how a block looks: mono font, weight, backdrop */
+@font-face { font-family: 'Space Mono'; font-weight: 400; src: local('Space Mono'), local('SpaceMono-Regular'); }
+.part.f-mono .title, .part.f-mono .muted, .part.f-mono .strong, .part.f-mono:not(.brainrot) .lyrics span { font-family: 'Space Mono', 'Consolas', ui-monospace, monospace; letter-spacing: 0; }
+.part.w-light .title, .part.w-light .muted, .part.w-light .strong, .part.w-light .lyrics span { font-weight: 400 !important; }
+.part.w-regular .title, .part.w-regular .muted, .part.w-regular .strong, .part.w-regular .lyrics span { font-weight: 500 !important; }
+.part.w-bold .title, .part.w-bold .muted, .part.w-bold .strong, .part.w-bold .lyrics span { font-weight: 700 !important; }
+.part.f-head.w-light .title, .part.f-head.w-light .muted, .part.f-head.w-light .strong { font-weight: 600 !important; }
+.part.f-head.w-bold .title, .part.f-head.w-bold .muted, .part.f-head.w-bold .strong { font-weight: 800 !important; }
+.part.bd-box { background: #000; padding: calc(6px * var(--k)) calc(8px * var(--k)); }
+.part.bd-mesh { background: conic-gradient(transparent 0 25%, #000 0 100%) 0 0 / 2px 2px, rgba(0,0,0,0.6); padding: calc(6px * var(--k)) calc(8px * var(--k)); }
+.part.bd-shadow { filter: drop-shadow(0 0 4px #000) drop-shadow(0 2px 16px #000); }
+.part.look-shadow .title, .part.look-shadow .muted, .part.look-shadow .lyrics span { text-shadow: 0 0 4px #000, 0 2px 16px #000, 0 2px 16px #000; }
+/* lyric lines that aren't being sung yet (or any more) */
+.part .lyrics .dim { opacity: 1; }
+/* caps: first letter of each word */
+.part.c-first { text-transform: capitalize; }
+/* the display font's lines sit closer together */
+.part.f-head .title, .part.f-head .muted, .part.f-head .strong { line-height: 1; }
+.part.f-head:not(.brainrot) .lyrics span { line-height: 1; }
+/* Fill: one line until it reaches the edge of the window, then the next line */
+.part.fill { max-width: calc(100vw - 40px); }
+#edit .part.fill { max-width: calc(100% - 40px); }
+.part.fill .title, .part.fill .muted, .part.fill .strong { white-space: normal; }
+/* Fit: the text wraps inside its box */
+.part.boxed .title, .part.boxed .muted, .part.boxed .strong, .part.boxed .lyrics .lyr-track span { white-space: normal; max-width: 100%; }
+/* the Fit box in the edit page, with its sides to drag */
+.efit { border: 1px solid #fff; pointer-events: none; z-index: 4; }
+.efit-h { position: absolute; top: 0; bottom: 0; width: 10px; cursor: ew-resize; pointer-events: auto; touch-action: none; }
+.eglyph.small { font-size: 13px; font-weight: 600; }

@@ -19,8 +19,10 @@ Videos are muted and kept in sync with the song. Press **Change visual** to step
 ## Features
 
 - Song title, artist, album, release date, progress and synced lyrics (with English translations)
-- An edit page to lay out everything on screen: drag, group, align, resize, fonts, caps and text looks
-- Three layout presets to switch between while it plays
+- An edit page like a building game: every part is a block on a grid. Drag blocks around, set them side by side to group them,
+  snap them to the corners, edges or middle, and set their align, size, colour, font, weight, caps, backdrop and lyrics style
+- Layouts keep their places at any window size
+- Four layout presets to switch between while it plays
 - Black & white and grain filters
 - Text turns black or white depending on the picture behind it
 - Works in a window or full screen; drag from anywhere to move it

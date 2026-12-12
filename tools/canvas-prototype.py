@@ -1,4 +1,6 @@
-import json, re
+import json, re, os
+OUT=os.environ.get('OUT','/home/claude/cv/project/App.dc.html')
+OPEN_EDIT=os.environ.get('OPEN_EDIT')=='1'
 R='/home/claude/vizualize-repo/renderer/'
 app=open(R+'app.js').read()
 layoutjs=open(R+'layout.js').read()
@@ -13,7 +15,7 @@ body=body.replace("  const $ = (s) => document.querySelector(s);\n","").replace(
 body=body.replace('document.querySelectorAll(','root.querySelectorAll(').replace('document.querySelector(','root.querySelector(')
 body=body.replace('document.body','root').replace('document.documentElement','root')
 body=body.replace('window.innerWidth','WW()').replace('window.innerHeight','HH()')
-body=body.replace('e.clientX','cx(e)').replace('e.clientY','cy(e)').replace('setSizeFrom(e.y)','setSizeFrom(cy(e))')
+body=body.replace('ev.clientX','cx(ev)').replace('ev.clientY','cy(ev)').replace('e.clientX','cx(e)').replace('e.clientY','cy(e)').replace('setSizeFrom(e.y)','setSizeFrom(cy(e))')
 body=re.sub(r"([\w$]+(?:\.querySelector\('[^']*'\))?|\$\('[^']*'\)|sizePop\.querySelector\('[^']*'\))\.getBoundingClientRect\(\)", r"lrect(\1)", body)
 assert 'getBoundingClientRect' not in body, [m for m in re.findall(r".{40}getBoundingClientRect", body)]
 body=body.replace("const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });","throw new Error('the prototype has no sound to listen to');")
@@ -92,6 +94,7 @@ pre = r'''
 '''
 pre=pre.replace('__CSS__',json.dumps(css)).replace('__HTML__',json.dumps(page)).replace('__LAYOUTJS__',layoutjs).replace('__COVER__',COVER)
 code=pre+body
+if OPEN_EDIT: code += "\n    setTimeout(() => show('edit'), 400);\n"
 
 head='''<!doctype html>
 <html lang="en">
@@ -132,5 +135,6 @@ tail='''
 '''
 out=head+code+tail
 assert out.count('</script')==2, out.count('</script')
-open('/home/claude/cv/project/App.dc.html','w').write(out)
+if OPEN_EDIT: out=out.replace('<title>VIZUALIZE · App</title>','<title>VIZUALIZE · Old edit page</title>')
+open(OUT,'w').write(out)
 print('ok', len(out))
