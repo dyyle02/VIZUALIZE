@@ -460,3 +460,8 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 /* lyric lines already sung (and the line being sung, once it's done) turn grey, not see-through */
 .part .lyrics .lyr-track p.past { opacity: 1; }
 .part .lyrics .lyr-track p.past span { color: #6b6b6b !important; }
+/* the Dim filter: the video under a 50% black, so big lyrics read easily over it */
+#dim, #edit-dim { position: absolute; inset: 0; background: rgba(0,0,0,0.5); opacity: 0; pointer-events: none; transition: opacity 0.4s ease; }
+#stage.dim.has-visual #dim, #edit.f-dim #edit-dim { opacity: 1; }
+/* sung lyric lines: grey, just a little see-through */
+.part .lyrics .lyr-track p.past { opacity: 0.9; }

@@ -345,6 +345,7 @@
     };
     stage.classList.toggle('bw', p.filter === 'Mono' || p.filter === 'Grain/mono');
     stage.classList.toggle('grain', p.filter === 'Grain' || p.filter === 'Grain/mono');
+    stage.classList.toggle('dim', p.filter === 'Dim');
     const scale = viewScale();
     const W = window.innerWidth, H = window.innerHeight;
     VZ.styleParts(stageParts, p, scale, shown, W);
@@ -1315,6 +1316,7 @@
     const linksLay = d && d.solo ? p.links.filter((k) => !k.includes(d.id)) : p.links;
     editEl.classList.toggle('f-grain', p.filter === 'Grain' || p.filter === 'Grain/mono');
     editEl.classList.toggle('f-mono', p.filter === 'Mono' || p.filter === 'Grain/mono');
+    editEl.classList.toggle('f-dim', p.filter === 'Dim');
     VZ.styleParts(parts, p, scale, () => true, W);
     fillEditLyrics();
     const laid = VZ.arrange(parts, p, W, H, scale, () => true, sqLay, linksLay);
@@ -1407,7 +1409,7 @@
       const x2 = sp[5].x + G;
       let y2 = sp[5].y + G;
       for (let k = 0; k < 30 && hits(x2, y2, 5 * G, G); k++) y2 -= G;
-      const fIcon = '<span class="eicon" style="' + ({ Nothing: 'border: 1px dashed #fff', Grain: 'background: repeating-conic-gradient(#fff 0 25%, transparent 0 50%) 0 0 / 4px 4px', Mono: 'background: linear-gradient(90deg, #fff 50%, #6b6b6b 50%)', 'Grain/mono': 'background: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 4px 4px, linear-gradient(90deg, #fff 50%, #6b6b6b 50%)' })[p.filter] + '"></span>';
+      const fIcon = '<span class="eicon" style="' + ({ Nothing: 'border: 1px dashed #fff', Grain: 'background: repeating-conic-gradient(#fff 0 25%, transparent 0 50%) 0 0 / 4px 4px', Mono: 'background: linear-gradient(90deg, #fff 50%, #6b6b6b 50%)', 'Grain/mono': 'background: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 4px 4px, linear-gradient(90deg, #fff 50%, #6b6b6b 50%)', Dim: 'border: 1px solid #fff; background: linear-gradient(180deg, #fff 50%, #6b6b6b 50%)' })[p.filter] + '"></span>';
       html += row(x2, y2, btn('filter', 'Filter: ' + p.filter, fIcon, 'Filter: ' + p.filter) + btn('undo', 'Undo', ICON.undo, 'Undo') + btn('redo', 'Redo', ICON.redo, 'Redo'));
     }
     // the Add/Remove list: every block there is, by kind; red when it's on screen

@@ -35,7 +35,7 @@
   // text: Fill = one line until it reaches the edge of the window, then the next line;
   //       Fit = a box (its width set by dragging its sides in the edit page) the text wraps inside
   const WRAPS = ['Fill', 'Fit'];
-  const FILTERS = ['Nothing', 'Grain', 'Mono', 'Grain/mono'];
+  const FILTERS = ['Nothing', 'Grain', 'Mono', 'Grain/mono', 'Dim']; // dim: the video under a 50% black, for big lyrics over it
   function opt(p, id) {
     const o = (p.opt && p.opt[id]) || {};
     return {
