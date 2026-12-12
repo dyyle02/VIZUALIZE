@@ -447,3 +447,8 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 .part.look-mesh.c-col .title, .part.look-mesh.c-col .muted, .part.look-shadow.c-col .lyrics span, .part.look-shadow.c-col .title { color: var(--ink) !important; }
 /* lyric lines already sung (above the one being sung) fade back to 20% */
 .part .lyrics .lyr-track p.past { opacity: 0.2; }
+/* grain: a picture of noise, tiled; it only moves (like static) while it's showing */
+#grain { background-image: var(--grain-img); background-size: 300px; animation: none; will-change: transform; }
+#stage.grain.has-visual #grain { animation: grain-static 0.5s steps(1) infinite; }
+#edit-grain { animation: none; }
+#edit.f-grain #edit-grain { animation: grain-static 0.5s steps(1) infinite; }

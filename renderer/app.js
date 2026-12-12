@@ -637,12 +637,17 @@
     const err = !!document.querySelector('.ytp-error') || !!(pe && !pe.hidden && pe.offsetHeight > 0 && pe.innerText.trim().length > 0);
     if (!v) return { none: true, err, url: location.href, title: document.title, text: (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 140) };
     v.muted = true;
-    // always the best picture the video has (YouTube otherwise picks a low one for a player it thinks is small)
+    // a sharp picture (YouTube otherwise picks a low one for a player it thinks is small): 1080p, or the best below it.
+    // Set once per video, so it never makes the video stop and load again
     try {
       const mp = document.getElementById('movie_player');
-      const lv = mp && mp.getAvailableQualityLevels ? mp.getAvailableQualityLevels() : [];
-      const best = lv.find((q) => q !== 'auto');
-      if (best && mp.getPlaybackQuality() !== best) { mp.setPlaybackQualityRange(best, best); if (mp.setPlaybackQuality) mp.setPlaybackQuality(best); }
+      const vid = new URLSearchParams(location.search).get('v');
+      if (mp && mp.getAvailableQualityLevels && window.__vzQ !== vid) {
+        const lv = mp.getAvailableQualityLevels().filter((q) => q !== 'auto');
+        const order = ['hd1080', 'hd720', 'large', 'medium'];
+        const pick = order.find((q) => lv.includes(q)) || lv[lv.length - 1];
+        if (pick) { mp.setPlaybackQualityRange(pick, pick); window.__vzQ = vid; }
+      }
     } catch (e) { /* the player isn't ready yet */ }
     return { t: v.currentTime, d: v.duration || 0, paused: v.paused, ended: v.ended, ready: v.readyState,
              ad: !!document.querySelector('.ad-showing'), err, url: location.href };
@@ -1576,6 +1581,17 @@
   (() => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="linear" slope="2.6" intercept="-0.8"/><feFuncG type="linear" slope="2.6" intercept="-0.8"/><feFuncB type="linear" slope="2.6" intercept="-0.8"/></feComponentTransfer></filter><rect width="100%" height="100%" filter="url(#g)"/></svg>';
     document.documentElement.style.setProperty('--grain-img', 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")');
+    // drawn once into a plain picture, so moving it around (the static) costs nothing
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 300; c.height = 300;
+        c.getContext('2d').drawImage(img, 0, 0);
+        document.documentElement.style.setProperty('--grain-img', 'url("' + c.toDataURL('image/png') + '")');
+      } catch (e) { /* keep the drawing */ }
+    };
+    img.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
   })();
 
   // opening: the starting page, or (after Ctrl+R) the page the app was on before it restarted
