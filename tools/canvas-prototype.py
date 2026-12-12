@@ -82,9 +82,14 @@ pre = r'''
         const db = await layoutDb();
         let L = null;
         try { const v = db && await db.doc('app/layout').get(); L = v && (v.data !== undefined ? v.data : v); L = L && (L.layout || L); } catch (e) { L = null; }
+        // (also kept in this browser, so a new version of the board doesn't lose them)
+        if (!(L && Array.isArray(L.presets))) { try { L = JSON.parse(localStorage.getItem('vizualize-layout') || 'null'); } catch (e) { L = null; } }
         return L && Array.isArray(L.presets) ? { apps: ['spotify'], layout: L } : { apps: ['spotify'] };
       },
-      setLayout: (L) => { layoutDb().then((db) => { if (db) db.doc('app/layout').set({ layout: JSON.parse(JSON.stringify(L)) }).catch(() => {}); }); },
+      setLayout: (L) => {
+        try { localStorage.setItem('vizualize-layout', JSON.stringify(L)); } catch (e) { /* no storage here */ }
+        layoutDb().then((db) => { if (db) db.doc('app/layout').set({ layout: JSON.parse(JSON.stringify(L)) }).catch(() => {}); });
+      },
       setApps: () => Promise.resolve(), log: () => {}, ink: () => {}, win: () => {},
       onMedia: (cb) => { mediaCb = cb; setTimeout(() => cb(media()), 50); setInterval(() => cb(media()), 2000); },
       media: (what) => { if (what === 'pause') { pausedAt = pos(); playing0 = false; } if (what === 'play') { started0 = Date.now() - pausedAt * 1000; playing0 = true; } if (mediaCb) mediaCb(media()); },
