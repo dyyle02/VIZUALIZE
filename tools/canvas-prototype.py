@@ -74,9 +74,18 @@ pre = r'''
     const pos = () => playing0 ? ((Date.now() - started0) / 1000) % SONG.duration : pausedAt;
     let mediaCb = null;
     const media = () => ({ apps: [{ key: 'spotify', name: 'Spotify' }], current: { ...SONG, playing: playing0, position: pos() } });
+    let dbP = null;
+    const layoutDb = () => dbP || (dbP = Promise.race([window.claude && window.claude.use ? window.claude.use('db').catch(() => null) : Promise.resolve(null), new Promise((r) => setTimeout(() => r(null), 4000))]));
     const api = {
-      settings: () => Promise.resolve({ apps: ['spotify'] }),
-      setLayout: () => {}, setApps: () => Promise.resolve(), log: () => {}, ink: () => {}, win: () => {},
+      // the layout (presets) made on this board is kept in the design's own storage, so it's there next time (and Claude can read it)
+      settings: async () => {
+        const db = await layoutDb();
+        let L = null;
+        try { const v = db && await db.doc('app/layout').get(); L = v && (v.data !== undefined ? v.data : v); L = L && (L.layout || L); } catch (e) { L = null; }
+        return L && Array.isArray(L.presets) ? { apps: ['spotify'], layout: L } : { apps: ['spotify'] };
+      },
+      setLayout: (L) => { layoutDb().then((db) => { if (db) db.doc('app/layout').set({ layout: JSON.parse(JSON.stringify(L)) }).catch(() => {}); }); },
+      setApps: () => Promise.resolve(), log: () => {}, ink: () => {}, win: () => {},
       onMedia: (cb) => { mediaCb = cb; setTimeout(() => cb(media()), 50); setInterval(() => cb(media()), 2000); },
       media: (what) => { if (what === 'pause') { pausedAt = pos(); playing0 = false; } if (what === 'play') { started0 = Date.now() - pausedAt * 1000; playing0 = true; } if (mediaCb) mediaCb(media()); },
       songMeta: () => Promise.resolve({ art: '__COVER__', date: 'Mar 6, 2026' }),

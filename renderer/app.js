@@ -1112,8 +1112,9 @@
   const ACT = {
     halign: () => { const v = cycle(VZ.H_ALIGNS, selOpt().align); setOpt(() => ({ align: v })); },
     valign: () => { const v = cycle(VZ.V_ALIGNS, selOpt().valign); setOpt(() => ({ valign: v })); },
-    smaller: () => setOpt((o) => ({ size: sizeStep(o.size, -1) })),
-    bigger: () => setOpt((o) => ({ size: sizeStep(o.size, 1) })),
+    // a group grows and shrinks together: once its biggest block is at 600% (or its smallest at 25%) none of them change
+    smaller: () => { const S = VZ.SIZES; if ([...lit()].some((id) => VZ.opt(P(), id).size <= S[0] + 0.001)) return; setOpt((o) => ({ size: sizeStep(o.size, -1) })); },
+    bigger: () => { const S = VZ.SIZES; if ([...lit()].some((id) => VZ.opt(P(), id).size >= S[S.length - 1] - 0.001)) return; setOpt((o) => ({ size: sizeStep(o.size, 1) })); },
     colour: () => { const v = cycle(VZ.COLOURS, selOpt().colour); setOpt(() => ({ colour: v })); },
     font: () => { const v = cycle(VZ.FONTS, selOpt().font); setOpt(() => ({ font: v }), isText); },
     weight: () => { const v = cycle(VZ.WEIGHTS, selOpt().weight || 'Bold'); setOpt(() => ({ weight: v }), isText); },

@@ -25,7 +25,7 @@
 
   // the settings each block can have, and the order the buttons step through them
   const H_ALIGNS = ['left', 'center', 'right'], V_ALIGNS = ['top', 'middle', 'bottom'];
-  const SIZES = Array.from({ length: 16 }, (_, i) => (i + 1) * 0.25); // 25% to 400%, every 25%
+  const SIZES = Array.from({ length: 24 }, (_, i) => (i + 1) * 0.25); // 25% to 600%, every 25%
   const COLOURS = ['Black/white', 'Grey', 'Red']; // black/white: black or white, whichever stands out from the picture
   const FONTS = ['Head', 'Sub head', 'Body']; // display (Syne), mono, sans serif (Instrument Sans)
   const WEIGHTS = ['Light', 'Regular', 'Bold'];
