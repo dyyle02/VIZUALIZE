@@ -1576,5 +1576,17 @@
     document.documentElement.style.setProperty('--grain-img', 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")');
   })();
 
+  // opening: the starting page, or (after Ctrl+R) the page the app was on before it restarted
   show('start');
+  (async () => {
+    let info = null;
+    try { info = api.restartInfo ? await api.restartInfo() : null; } catch (e) { info = null; }
+    if (!info) return;
+    if (info.on) {
+      window.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'r') { e.preventDefault(); api.restart(screen); }
+      });
+    }
+    if (info.resume === 'stage' || info.resume === 'edit') show(info.resume);
+  })();
 })();

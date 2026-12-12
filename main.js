@@ -301,7 +301,17 @@ async function createWindow() {
       if (f && /youtube(-nocookie)?\.com\/embed/.test(f.url)) f.executeJavaScript(HIDE_YT).catch(() => {});
     } catch { /* frame gone */ }
   });
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => {
+    // after Ctrl+R: the window comes back the same size and place (full screen / maximized too)
+    const w = (process.argv.find((a) => a.startsWith('--resume-win=')) || '').slice('--resume-win='.length);
+    try {
+      const [mode, x, y, ww, hh] = w.split(',');
+      if (mode === 'full') win.setFullScreen(true);
+      else if (mode === 'max') win.maximize();
+      else if (mode === 'win' && +ww > 0) win.setBounds({ x: +x, y: +y, width: +ww, height: +hh });
+    } catch { /* first open */ }
+    win.show();
+  });
   win.on('enter-full-screen', () => send('fullscreen', true));
   win.on('leave-full-screen', () => { send('fullscreen', false); if (pullOut) pullOut(); });
   // dragging the window to the top of the screen (Windows snap) goes full screen, over the taskbar
@@ -310,6 +320,21 @@ async function createWindow() {
 }
 
 ipcMain.handle('settings', () => settings);
+// Ctrl+R (Dylan's own copy): close and reopen the app, back on the page it was on. Only works when a file called
+// vizualize-restart.on sits next to VIZUALIZE.exe (or when running from the source folder)
+const restartOn = () => { try { return !app.isPackaged || fs.existsSync(path.join(path.dirname(process.execPath), 'vizualize-restart.on')); } catch { return false; } };
+const resumeTo = (process.argv.find((a) => a.startsWith('--resume=')) || '').slice('--resume='.length);
+ipcMain.handle('restart-info', () => ({ on: restartOn(), resume: resumeTo }));
+ipcMain.handle('restart', (_e, page) => {
+  if (!restartOn()) return;
+  const args = process.argv.slice(1).filter((a) => !a.startsWith('--resume'));
+  args.push('--resume=' + (['start', 'stage', 'edit'].includes(page) ? page : 'start'));
+  const b = win.getNormalBounds();
+  args.push('--resume-win=' + (win.isFullScreen() ? 'full' : win.isMaximized() ? 'max' : 'win') + ',' + [b.x, b.y, b.width, b.height].join(','));
+  log('restarting (Ctrl+R) back to ' + page);
+  app.relaunch({ args });
+  app.exit(0);
+});
 // the YouTube page's preload asks for uBlock's scriptlets for its address, and runs them before YouTube's scripts
 // (the ad blocker is gone; these stay so older pages asking for it get nothing)
 ipcMain.on('adblock-scripts', (e) => { e.returnValue = []; });

@@ -25,4 +25,6 @@ contextBridge.exposeInMainWorld('storm', {
   log: (msg) => ipcRenderer.invoke('log', msg),
   cursorIn: () => ipcRenderer.invoke('cursor-in'),
   adblockRelax: () => ipcRenderer.invoke('adblock-relax'),
+  restartInfo: () => ipcRenderer.invoke('restart-info'),
+  restart: (page) => ipcRenderer.invoke('restart', page),
 });
