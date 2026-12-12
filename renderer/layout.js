@@ -209,7 +209,10 @@
       el.classList.remove('a-left', 'a-center', 'a-right');
       el.classList.add('a-' + o.align);
       const c = COLOUR[o.colour];
-      if (c) { el.style.setProperty('--ink', c[0]); el.style.setProperty('--muted', c[1]); } else { el.style.removeProperty('--ink'); el.style.removeProperty('--muted'); }
+      // the colour covers the whole block, its grey parts too (artist, album, date, 'Up next'…): black/white makes them
+      // the same black or white as the rest
+      el.classList.toggle('c-col', !!c);
+      if (c) { el.style.setProperty('--ink', c[0]); el.style.setProperty('--muted', c[1]); } else { el.style.removeProperty('--ink'); el.style.setProperty('--muted', 'var(--ink)'); }
       const text = TEXT_PARTS.includes(id);
       el.classList.toggle('f-head', text && o.font === 'Head');
       el.classList.toggle('f-body', text && o.font === 'Body');

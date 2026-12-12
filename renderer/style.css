@@ -429,3 +429,6 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 #start .tip-right { left: calc(50% + 15px); }
 #start .tip-left { right: calc(50% + 15px); }
 .check, .eitem { gap: 5px; }
+/* on a black box: black/white text is white (grey parts too); a set colour (grey, red) keeps its colour */
+.part.look-bg .muted { color: #fff; }
+.part.look-bg.c-col .title, .part.look-bg.c-col .muted, .part.look-bg.c-col .lyrics span { color: var(--ink); }
