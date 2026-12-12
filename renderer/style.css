@@ -417,3 +417,15 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 .ehead { margin: 0; }
 #media-panel { gap: 20px; }
 #media-panel .yt-account { margin-top: 20px; }
+/* a little space (5px) between a label and its square */
+#edit .tip.t-side { left: 35px; }
+#edit .tip.t-left { right: 35px; }
+#edit .tip.t-up { bottom: 35px; }
+#edit .tip.t-down { top: 35px; }
+.ctip { top: 25px; }
+.win-btn .wtip { top: 25px; }
+#start .tip-up { bottom: calc(50% + 15px); }
+#start .tip-down { top: calc(50% + 15px); }
+#start .tip-right { left: calc(50% + 15px); }
+#start .tip-left { right: calc(50% + 15px); }
+.check, .eitem { gap: 5px; }
