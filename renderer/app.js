@@ -636,6 +636,13 @@
     const err = !!document.querySelector('.ytp-error') || !!(pe && !pe.hidden && pe.offsetHeight > 0 && pe.innerText.trim().length > 0);
     if (!v) return { none: true, err, url: location.href, title: document.title, text: (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 140) };
     v.muted = true;
+    // always the best picture the video has (YouTube otherwise picks a low one for a player it thinks is small)
+    try {
+      const mp = document.getElementById('movie_player');
+      const lv = mp && mp.getAvailableQualityLevels ? mp.getAvailableQualityLevels() : [];
+      const best = lv.find((q) => q !== 'auto');
+      if (best && mp.getPlaybackQuality() !== best) { mp.setPlaybackQualityRange(best, best); if (mp.setPlaybackQuality) mp.setPlaybackQuality(best); }
+    } catch (e) { /* the player isn't ready yet */ }
     return { t: v.currentTime, d: v.duration || 0, paused: v.paused, ended: v.ended, ready: v.readyState,
              ad: !!document.querySelector('.ad-showing'), err, url: location.href };
   })()`;

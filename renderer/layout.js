@@ -232,7 +232,9 @@
       el.classList.remove('look-outline');
       el.classList.toggle('bd-box', !looks && o.backdrop === 'Black box');
       el.classList.toggle('bd-shadow', !looks && o.backdrop === 'Shadow');
-      el.classList.toggle('bd-mesh', o.backdrop === 'Mesh box');
+      // Mesh box: the same as the black box (behind each line of text), in a see-through mesh of black pixels
+      el.classList.toggle('look-mesh', looks && o.backdrop === 'Mesh box');
+      el.classList.toggle('bd-mesh', !looks && o.backdrop === 'Mesh box');
       if (id === 'lyrics') {
         el.classList.toggle('brainrot', o.lstyle === 'Brainrot');
         el.classList.remove('yellow');

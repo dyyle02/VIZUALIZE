@@ -432,3 +432,16 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 /* on a black box: black/white text is white (grey parts too); a set colour (grey, red) keeps its colour */
 .part.look-bg .muted { color: #fff; }
 .part.look-bg.c-col .title, .part.look-bg.c-col .muted, .part.look-bg.c-col .lyrics span { color: var(--ink); }
+
+/* Mesh box: like the black box, behind each line, but a see-through mesh (every other pixel black) */
+.part.look-mesh .title, .part.look-mesh .muted, .part.look-mesh .lyrics span, .part.look-mesh .timeline,
+.part.brainrot.look-mesh .lyrics .rot [data-f="rot"], .part.bd-mesh {
+  background: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 2px 2px; }
+.part.bd-mesh { padding: calc(6px * var(--k)) calc(8px * var(--k)); }
+.part.look-mesh .title, .part.look-mesh .lyrics span { color: #fff; }
+.part.look-mesh .muted { color: #fff; }
+.part.look-mesh .timeline { padding-left: calc(4px * var(--k)); }
+.part.brainrot.look-mesh .lyrics .rot [data-f="rot"] { display: inline; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+/* a set colour (grey, red) shows on the lyrics too, whatever the backdrop */
+.part.c-col .lyrics span, .part.c-col.brainrot .lyrics .rot,
+.part.look-mesh.c-col .title, .part.look-mesh.c-col .muted, .part.look-shadow.c-col .lyrics span, .part.look-shadow.c-col .title { color: var(--ink) !important; }
