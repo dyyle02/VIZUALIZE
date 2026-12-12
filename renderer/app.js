@@ -129,7 +129,8 @@
         longest = Math.max(longest, back[k]);
       });
       saveCross();
-      SCREEN_TIME = Math.max(0.15, longest);
+      // (kept short whatever happened to the window while it opened: a window resized or maximized mid-way made it crawl)
+      SCREEN_TIME = Math.min(0.35, Math.max(0.15, longest));
       startEl.classList.add('sq-on');
       setTimeout(() => {
         Object.keys(goal).forEach((k) => { const s = sqOf(k); s.style.transition = 'transform ' + back[k].toFixed(3) + 's linear'; s.style.transform = ''; });
@@ -1256,7 +1257,7 @@
     return Object.entries(sqNow()).filter(([, q]) => q.x + G > l && q.x < r && q.y + G > t && q.y < btm).map(([k]) => k);
   }
   editEl.addEventListener('pointerdown', (e) => {
-    if (screen !== 'edit' || e.button !== 0 || e.target.closest('button, .ctl, .top-row, .elist, .erow, .eblock')) return;
+    if (screen !== 'edit' || e.button !== 0 || e.clientY < 20 || e.target.closest('button, .ctl, .top-row, .elist, .erow, .eblock')) return;
     ed.selected = null; ed.solo = null; ed.picked = []; ed.addOpen = false;
     ed.box = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY };
     follow((ev) => { if (ed.box) { ed.box.x1 = ev.clientX; ed.box.y1 = ev.clientY; renderEdit(); } }, () => {
@@ -1538,6 +1539,16 @@
   let moving = false, pressAt = null;
   stage.addEventListener('mousedown', (e) => {
     if (e.button !== 0 || frozen || e.target.closest('.ctl, .handle-row, button')) return;
+    pressAt = { x: e.screenX, y: e.screenY };
+  });
+  // the starting page: drag anywhere that isn't a button or the apps list. The edit page: drag along the top
+  // row (the top 20px, beside the window buttons), since dragging anywhere else draws a box around blocks
+  startEl.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || e.target.closest('button, #media-panel, .handle-row')) return;
+    pressAt = { x: e.screenX, y: e.screenY };
+  });
+  editEl.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || e.clientY >= 20 || e.target.closest('button, .ctl, .eblock')) return;
     pressAt = { x: e.screenX, y: e.screenY };
   });
   // it only starts once the mouse has moved a little, so clicks and double-clicks stay clicks
