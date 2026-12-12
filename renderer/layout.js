@@ -184,14 +184,13 @@
       const X0 = xs[0], X1 = xs[xs.length - 1] + G, Y0 = ys[0], Y1 = ys[ys.length - 1] + G;
       const ax = X0 + fx * (X1 - X0), ay = Y0 + fy * (Y1 - Y0);
       let ox = ax - fx * Wc, oy2 = ay - fy * Hc;
-      // the whole box stays inside the window
-      ox = Math.max(0, Math.min(W - Wc, ox));
+      // the box always goes where its block is, even if that puts part of it past the edge of the window
       if (allLyrics) {
         const el = parts.lyrics, now = el.querySelector('.lyr-track p.now');
         let top = 0;
         for (let n = now; n && n !== el; n = n.offsetParent) top += n.offsetTop;
         oy2 = ay - (top + fy * (now ? now.offsetHeight : 0));
-      } else oy2 = Math.max(0, Math.min(H - Hc, oy2));
+      }
       g.forEach((k) => { pos[k] = { x: ox + local[k].x, y: oy2 + local[k].y }; });
       boxes.push({ ids: g, x: ox, y: oy2, w: Wc, h: Hc });
     });
