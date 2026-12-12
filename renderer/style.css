@@ -445,3 +445,5 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 /* a set colour (grey, red) shows on the lyrics too, whatever the backdrop */
 .part.c-col .lyrics span, .part.c-col.brainrot .lyrics .rot,
 .part.look-mesh.c-col .title, .part.look-mesh.c-col .muted, .part.look-shadow.c-col .lyrics span, .part.look-shadow.c-col .title { color: var(--ink) !important; }
+/* lyric lines already sung (above the one being sung) fade back to 20% */
+.part .lyrics .lyr-track p.past { opacity: 0.2; }

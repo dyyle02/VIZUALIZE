@@ -509,7 +509,8 @@
     for (let d = 0; d < LYR_ROWS; d++) {
       const li = i - lyrBefore + d;
       setText('lyrics', 'l' + d, d === lyrBefore ? (i < 0 ? '♪' : lineAt(i)) : (li >= 0 && lineAt(li)) || '\u00a0');
-      lyrRows[d].className = d === lyrBefore ? 'now' : 'dim';
+      // the lines already sung (above the one being sung) fade back
+      lyrRows[d].className = d === lyrBefore ? 'now' : d < lyrBefore ? 'dim past' : 'dim';
     }
     const tbox = stageParts.lyrics.querySelector('.lyrics');
     tbox.classList.toggle('translated', !!lyr.translated);
@@ -1037,7 +1038,7 @@
   // enough lyric rows for "All lines"
   (() => {
     const tr = parts.lyrics.querySelector('.lyr-track');
-    while (tr.children.length < 8) tr.appendChild(tr.lastElementChild.cloneNode(true));
+    while (tr.children.length < 24) tr.appendChild(tr.lastElementChild.cloneNode(true));
   })();
   const G = VZ.G;
   const ed = { selected: null, solo: null, picked: [], drag: null, box: null, addOpen: false, confirmReset: false, noHover: null };
@@ -1057,14 +1058,15 @@
     cov.classList.toggle('has-art', !!meta.art);
   }
   // the edit page's lyrics: as many lines as the lyrics style shows, the one being sung where the align puts it
-  const SAMPLE = ['Six lines back', 'Five lines back', 'Four lines back', 'Three lines back', 'Two lines back', 'The line before',
-    'Current lyric line', 'Next lyric line', 'The line after that', 'And one more', 'And another', 'Further on', 'Near the end'];
+  const SAMPLE_BEFORE = ['The line before', 'Two lines back', 'Three lines back', 'Earlier in the verse', 'Back in the verse'];
+  const SAMPLE_AFTER = ['Next lyric line', 'The line after that', 'And one more', 'And another', 'Further on', 'Near the end'];
+  const sampleLine = (d) => (d === 0 ? 'Current lyric line' : d < 0 ? SAMPLE_BEFORE[(-d - 1) % SAMPLE_BEFORE.length] : SAMPLE_AFTER[(d - 1) % SAMPLE_AFTER.length]);
   function fillEditLyrics() {
     const { before, after } = VZ.lyricRows(VZ.opt(P(), 'lyrics'));
     [...parts.lyrics.querySelectorAll('.lyr-track p')].forEach((r, j) => {
       r.style.display = j <= before + after ? '' : 'none';
-      r.className = j === before ? 'now' : 'dim';
-      r.children[0].textContent = SAMPLE[6 - before + j] || '';
+      r.className = j === before ? 'now' : j < before ? 'dim past' : 'dim';
+      r.children[0].textContent = sampleLine(j - before);
     });
   }
 

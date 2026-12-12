@@ -55,7 +55,8 @@
   // how many lyric lines show before and after the one being sung (lines of the song, not lines of text)
   function lyricRows(o) {
     if (o.lstyle === '1 line') return { before: 0, after: 0 };
-    const n = o.lstyle === 'All lines' ? 6 : 2;
+    // all lines: as many as there's room for in the lyrics part (they run off the top and bottom of the window)
+    const n = o.lstyle === 'All lines' ? 22 : 2;
     if (o.valign === 'top') return { before: 0, after: n };
     if (o.valign === 'bottom') return { before: n, after: 0 };
     return { before: n / 2, after: n / 2 };
@@ -170,6 +171,9 @@
       const oy = (Hc - rowsH) * fy;
       ys.forEach((_, r) => { rowY[r] = r ? rowY[r - 1] + rowH[r - 1] + rowGap : oy; });
       const local = {};
+      // all lines of the lyrics, on their own: the line being sung sits where the align says (on the square), and the
+      // rest run on past the top and bottom of the window
+      const allLyrics = g.length === 1 && g[0] === 'lyrics' && opt(p, 'lyrics').lstyle === 'All lines';
       it.forEach((x) => {
         const ix = fr(x.o.align), iy = fr(x.o.valign);
         let x0 = colX[x.c], cw = colW[x.c];
@@ -181,7 +185,13 @@
       const ax = X0 + fx * (X1 - X0), ay = Y0 + fy * (Y1 - Y0);
       let ox = ax - fx * Wc, oy2 = ay - fy * Hc;
       // the whole box stays inside the window
-      ox = Math.max(0, Math.min(W - Wc, ox)); oy2 = Math.max(0, Math.min(H - Hc, oy2));
+      ox = Math.max(0, Math.min(W - Wc, ox));
+      if (allLyrics) {
+        const el = parts.lyrics, now = el.querySelector('.lyr-track p.now');
+        let top = 0;
+        for (let n = now; n && n !== el; n = n.offsetParent) top += n.offsetTop;
+        oy2 = ay - (top + fy * (now ? now.offsetHeight : 0));
+      } else oy2 = Math.max(0, Math.min(H - Hc, oy2));
       g.forEach((k) => { pos[k] = { x: ox + local[k].x, y: oy2 + local[k].y }; });
       boxes.push({ ids: g, x: ox, y: oy2, w: Wc, h: Hc });
     });
