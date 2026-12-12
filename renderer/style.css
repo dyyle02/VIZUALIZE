@@ -412,3 +412,8 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 #media-panel .empty { font-size: 10px; line-height: 10px; }
 .eitem { align-items: flex-end; font-size: 10px; line-height: 10px; }
 .win-btn .wtip { font-size: 10px; line-height: 10px; }
+/* checklists: a block (20px) between one row and the next */
+.ecol { gap: 20px; }
+.ehead { margin: 0; }
+#media-panel { gap: 20px; }
+#media-panel .yt-account { margin-top: 20px; }
