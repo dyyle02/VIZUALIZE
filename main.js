@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, session, webFrameMain, desktopCapturer, screen, net } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, session, webFrameMain, desktopCapturer, screen, net, clipboard } = require('electron');
 
 // every lookup (YouTube search, covers, lyrics, translation, ad lists) goes through Chrome's network stack,
 // which copes with the computer sleeping and with Windows proxy settings; Node's own fetch can get stuck
@@ -362,6 +362,9 @@ ipcMain.handle('restart', (_e, page) => {
 ipcMain.on('adblock-scripts', (e) => { e.returnValue = []; });
 ipcMain.handle('adblock-relax', () => {});
 ipcMain.handle('set-apps', (_e, apps) => { settings.apps = apps; saveSettings(); publishMedia(); return settings.apps; });
+// copying and pasting presets as text (Settings on the starting page)
+ipcMain.handle('copy-text', (_e, t) => { clipboard.writeText(String(t || '')); return true; });
+ipcMain.handle('paste-text', () => clipboard.readText());
 ipcMain.handle('set-layout', (_e, layout) => { settings.layout = layout; saveSettings(); return true; });
 ipcMain.handle('find-visuals', async (_e, track) => { try { return await yt.findVisuals(track); } catch (e) { console.error(e); return []; } });
 ipcMain.handle('song-meta', async (_e, track) => {

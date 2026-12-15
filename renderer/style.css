@@ -495,3 +495,36 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 .ehead { white-space: nowrap; }
 /* the display font (Head): lines close together, the capitals nearly touching */
 .part.f-head .title, .part.f-head .muted, .part.f-head .strong, .part.f-head:not(.brainrot) .lyrics span { line-height: 0.8; }
+/* hover names: above the buttons when the row sits along the top */
+.ctip.up { top: auto; bottom: 25px; }
+/* the Add/Remove list: 1px under the last row; names along the top of their square */
+.elist { padding-bottom: 1px; }
+.eitem { align-items: flex-start; }
+/* Add/Remove, Exit and Reset: names in the middle of their square's height */
+#edit #e-add .tip.t-side, #edit #e-exit .tip.t-side, #edit #e-reset .tip.t-left { top: 50%; bottom: auto; transform: translateY(-50%); }
+/* starting page: 15px between a name and its square */
+#start .tip-up { bottom: calc(50% + 25px); }
+#start .tip-down { top: calc(50% + 25px); }
+#start .tip-right { left: calc(50% + 25px); }
+#start .tip-left { right: calc(50% + 25px); }
+/* Settings (right of the name): opens to the right, lined up with the top of its square, in titled sections like Add/Remove */
+#media-panel { left: calc(100% + 5px); right: auto; top: 10px; transform: none; gap: 1px; }
+#media-panel .ehead { margin: 0 0 19px; }
+#media-panel .ehead:not(:first-child) { margin-top: 19px; }
+#media-panel .yt-account { margin-top: 0; }
+#media-panel .check { align-items: flex-start; }
+#media-panel .yt-account:hover .box, #media-panel .check.act:hover .box { background: #fff; }
+/* the Black and White filters: no visuals, just the colour */
+#stage.plain-black, #edit.f-black { background: #000; }
+#stage.plain-white, #edit.f-white { background: #fff; }
+#stage.plain-black #visual, #stage.plain-white #visual, #stage.plain-black #vignette, #stage.plain-white #vignette { opacity: 0 !important; }
+#edit.f-white .part { --ink: #000; --muted: #3d3d3d; --track: rgba(0,0,0,0.25); }
+/* the edit page on White: the buttons and their names still show */
+#edit.f-white .ctl .sq { outline: 1px solid #000; outline-offset: -1px; }
+#edit.f-white .tip, #edit.f-white .ctip { color: #000; }
+#edit.f-white .erow .ebtn { background: #000; }
+#edit.f-white .erow .esize { background: #000; }
+#edit.f-white .eline { background: #c8c8c8; }
+.part .wave path { stroke-linejoin: miter; stroke-linecap: square; }
+.part .wave .w1 { opacity: 0.45; }
+.part .wave .w2 { opacity: 0.2; }

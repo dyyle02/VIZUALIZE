@@ -99,6 +99,8 @@ pre = r'''
       findVisuals: () => new Promise((r) => setTimeout(() => r([]), 1500)),
       onCover: () => {}, onBrightness: () => {}, onFullscreen: () => {},
       cursorIn: () => Promise.resolve(true), adblockRelax: () => {}, pullOut: () => {}, pullEnd: () => {}, moveStart: () => {}, moveEnd: () => {},
+      copyText: (t) => { try { return navigator.clipboard.writeText(t); } catch (e) { return Promise.resolve(); } },
+      pasteText: () => { try { return navigator.clipboard.readText(); } catch (e) { return Promise.resolve(''); } },
       youtubeStatus: () => Promise.resolve(false), youtubeSignin: () => Promise.resolve(false), youtubeSignout: () => Promise.resolve(false),
     };
     (() => {

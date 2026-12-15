@@ -20,12 +20,12 @@
       <div></div>
       <button class="sq-btn" data-key="start" aria-label="Start"><span class="sq"></span><span class="tip tip-up">Start</span></button>
       <div></div>
-      <div class="picker-wrap">
-        <button class="sq-btn" data-key="listen" aria-label="Media picker" aria-expanded="false"><span class="sq"></span><span class="tip tip-left">Media picker</span></button>
-        <div id="media-panel" role="group" aria-label="Media VIZUALIZE listens to"></div>
-      </div>
+      <button class="sq-btn" data-key="edit" aria-label="Edit"><span class="sq"></span><span class="tip tip-left">Edit</span></button>
       <h1 class="logo">VIZUALIZE</h1>
-      <button class="sq-btn" data-key="edit" aria-label="Edit"><span class="sq"></span><span class="tip tip-right">Edit</span></button>
+      <div class="picker-wrap">
+        <button class="sq-btn" data-key="listen" aria-label="Settings" aria-expanded="false"><span class="sq"></span><span class="tip tip-right">Settings</span></button>
+        <div id="media-panel" role="group" aria-label="Settings"></div>
+      </div>
       <div></div>
       <button class="sq-btn" data-key="exit" aria-label="Exit"><span class="sq"></span><span class="tip tip-down">Exit</span></button>
       <div></div>
@@ -57,13 +57,13 @@
     <div id="play-icon" class="big-icon"><svg viewBox="0 0 10 12" aria-label="Playing" role="img"><polygon points="0,0 10,6 0,12"></polygon></svg></div>
 
     <div id="controls">
-      <button class="ctl" id="c-exit" data-sq="exit" aria-label="Exit" style="left: calc(50% - 20px); bottom: -10px"><span class="sq"></span><span class="tip t-above">Exit</span></button>
+      <button class="ctl" id="c-exit" data-sq="start" aria-label="Exit" style="left: calc(50% - 20px); top: -10px"><span class="sq"></span><span class="tip t-below">Exit</span></button>
       <button class="ctl win-btn" id="c-min" aria-label="Minimize" style="right: 40px; top: 0"><span class="sq"></span><svg viewBox="0 0 20 20"><rect x="0" y="7" width="20" height="6"></rect></svg><span class="tip wtip">Minimize</span></button>
       <button class="ctl win-btn" id="c-max" aria-label="Maximize" style="right: 20px; top: 0"><span class="sq"></span><svg viewBox="0 0 20 20"><path fill-rule="evenodd" d="M0 0H20V20H0Z M5 5V15H15V5Z"></path></svg><span class="tip wtip">Maximize</span></button>
       <button class="ctl win-btn" id="c-close" aria-label="Close" style="right: 0; top: 0"><span class="sq"></span><svg viewBox="0 0 20 20"><path d="M0 4L4 0L10 6L16 0L20 4L14 10L20 16L16 20L10 14L4 20L0 16L6 10Z"></path></svg><span class="tip wtip">Close</span></button>
-      <button class="ctl" id="c-change" data-sq="listen" aria-label="Change visual" style="left: -10px; top: calc(50% - 20px)"><span class="sq"></span><span class="tip t-right">Change visual</span></button>
-      <button class="ctl" id="c-preset" data-sq="edit" aria-label="Preset" style="right: -10px; top: calc(50% - 20px)"><span class="sq"></span><span class="tip t-left" id="preset-tip">Preset 1</span></button>
-      <button class="ctl" id="c-stick" data-sq="start" aria-label="Stick" style="left: calc(50% - 20px); top: -10px"><span class="sq"></span><span class="tip t-below" id="stick-tip">Stick</span></button>
+      <button class="ctl" id="c-change" data-sq="edit" aria-label="Change visual" style="left: -10px; top: calc(50% - 20px)"><span class="sq"></span><span class="tip t-right">Change visual</span></button>
+      <button class="ctl" id="c-preset" data-sq="listen" aria-label="Preset" style="right: -10px; top: calc(50% - 20px)"><span class="sq"></span><span class="tip t-left" id="preset-tip">Preset 1</span></button>
+      <button class="ctl" id="c-stick" data-sq="exit" aria-label="Stick" style="left: calc(50% - 20px); bottom: -10px"><span class="sq"></span><span class="tip t-above" id="stick-tip">Stick</span></button>
     </div>
   </section>
 
@@ -82,9 +82,9 @@
     <div id="edit-ui"></div>
 
     <button class="ctl" id="e-add" data-sq="start" aria-label="Add or remove blocks" aria-expanded="false"><span class="sq"></span><span class="tip force t-side">Add/Remove</span></button>
-    <button class="ctl" id="e-exit" data-sq="exit" aria-label="Exit"><span class="sq"></span><span class="tip force t-left">Exit</span></button>
-    <button class="ctl" id="e-preset" data-sq="edit" aria-label="Preset 1, click for the next one"><span class="sq"></span><span class="tip force t-down" id="e-preset-tip">Preset 1</span></button>
-    <button class="ctl" id="e-reset" data-sq="listen" aria-label="Reset"><span class="sq"></span><span class="tip force t-up" id="reset-tip">Reset</span></button>
+    <button class="ctl" id="e-exit" data-sq="edit" aria-label="Exit"><span class="sq"></span><span class="tip force t-side">Exit</span></button>
+    <button class="ctl" id="e-preset" data-sq="listen" aria-label="Preset 1, click for the next one"><span class="sq"></span><span class="tip force t-down" id="e-preset-tip">Preset 1</span></button>
+    <button class="ctl" id="e-reset" data-sq="exit" aria-label="Reset"><span class="sq"></span><span class="tip force t-left" id="reset-tip">Reset</span></button>
   </section>
 
   <script src="layout.js"></script>

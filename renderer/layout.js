@@ -49,7 +49,7 @@
   // text: Fill = one line until it reaches the edge of the window, then the next line;
   //       Fit = a box (its width set by dragging its sides in the edit page) the text wraps inside
   const WRAPS = ['Fill', 'Fit'];
-  const FILTERS = ['Nothing', 'Grain', 'Mono', 'Grain/mono', 'Dim']; // dim: the video under a 50% black, for big lyrics over it
+  const FILTERS = ['Nothing', 'Grain', 'Mono', 'Grain/mono', 'Dim', 'Black', 'White']; // dim: the video under a 50% black, for big lyrics over it; black / white: no video, just that colour
   function opt(p, id) {
     const o = (p.opt && p.opt[id]) || {};
     return {
@@ -277,7 +277,12 @@
       case 'lyrics': return '<div class="lyrics"><div class="lyr-track"><p class="now"><span data-f="l0">Current lyric line</span><span class="tr" data-f="t0"></span></p><p class="dim"><span data-f="l1">Next lyric line</span><span class="tr" data-f="t1"></span></p><p class="dim"><span data-f="l2">The line after that</span><span class="tr" data-f="t2"></span></p><p class="dim"><span data-f="l3">And one more</span><span class="tr" data-f="t3"></span></p><p class="dim"><span data-f="l4">And another</span><span class="tr" data-f="t4"></span></p></div><p class="rot"><span class="rot-tr" data-f="rot-tr"></span><span data-f="rot">look, i ain\'t even finna argue</span></p></div>';
       case 'upnext': return '<div class="col"><p class="muted">Up next</p><p class="strong" data-f="upnext">Next Song Title · Next Artist</p></div>';
       case 'visual': return '<div class="col"><p class="muted">Now showing</p><p class="strong" data-f="visual">Song Title (Official Visualizer)</p></div>';
-      case 'vizline': return '<svg class="wave" viewBox="0 0 176 60" preserveAspectRatio="none" aria-label="Sound line"><path d="' + wavePath(Array.from({ length: 45 }, (_, i) => 30 + Math.sin(i / 3) * 18 * Math.sin(i / 14))) + '"/></svg>';
+      case 'vizline': {
+        // the line now, and two fading copies of the lines just before it
+        const demo = (k) => wavePath(Array.from({ length: 89 }, (_, i) => 30 + Math.max(-29, Math.min(29, (Math.sin(i / 2.2 + k) * 20 + Math.sin(i * 1.7 + k * 3) * 9) * Math.sin(i / 28 + 0.3)))));
+        return '<svg class="wave" viewBox="0 0 176 60" preserveAspectRatio="none" aria-label="Sound line">'
+          + '<path class="w2" d="' + demo(1.2) + '"/><path class="w1" d="' + demo(0.6) + '"/><path class="w0" d="' + demo(0) + '"/></svg>';
+      }
       case 'vizrun': return runSvg(0);
       case 'mprev': case 'mplay': case 'mnext':
         return '<button class="mctl" data-m="' + id + '" aria-label="' + LABEL[id] + '"><svg viewBox="0 0 10 10">' + MEDIA_ICON[id] + '</svg></button>';

@@ -27,4 +27,6 @@ contextBridge.exposeInMainWorld('storm', {
   adblockRelax: () => ipcRenderer.invoke('adblock-relax'),
   restartInfo: () => ipcRenderer.invoke('restart-info'),
   restart: (page) => ipcRenderer.invoke('restart', page),
+  copyText: (t) => ipcRenderer.invoke('copy-text', t),
+  pasteText: () => ipcRenderer.invoke('paste-text'),
 });

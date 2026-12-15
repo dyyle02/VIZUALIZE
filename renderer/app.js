@@ -73,7 +73,7 @@
     section.classList.add('flying');
     section.classList.remove('show-tips');
     const W = window.innerWidth, H = window.innerHeight;
-    const c = cross || { exit: [0, -57], start: [0, 57], listen: [-123, 0], edit: [123, 0] };
+    const c = cross || { exit: [0, 57], start: [0, -57], edit: [-123, 0], listen: [123, 0] };
     let longest = 0;
     section.querySelectorAll('[data-sq]').forEach((b) => {
       const sq = b.querySelector('.sq');
@@ -117,7 +117,7 @@
     startEl.classList.remove('ready', 'title-on', 'sq-on');
     const go = () => {
       const W = window.innerWidth, H = window.innerHeight;
-      const goal = { start: [0, -20], exit: [0, 20], listen: [-20, 0], edit: [20, 0] };
+      const goal = { start: [0, -20], exit: [0, 20], edit: [-20, 0], listen: [20, 0] };
       let longest = 0;
       const back = {};
       Object.keys(goal).forEach((k) => {
@@ -187,6 +187,8 @@
     const panel = $('#media-panel');
     if (!startEl.classList.contains('panel-open')) return;
     panel.innerHTML = '';
+    const head = (t) => { const h = document.createElement('p'); h.className = 'ehead'; h.textContent = t; panel.appendChild(h); };
+    head('Media');
     const rows = [];
     const seen = new Set();
     appList.filter((a) => !a.missing).forEach((a) => {
@@ -219,6 +221,7 @@
       panel.appendChild(b);
     });
     // optional: sign in with YouTube Premium for no ads (on Google's own page; signing out clears it)
+    head('YouTube');
     const yt = document.createElement('button');
     yt.className = 'check yt-account' + (ytSigned ? ' on' : '');
     yt.setAttribute('role', 'checkbox');
@@ -231,6 +234,37 @@
       renderPicker();
     });
     panel.appendChild(yt);
+    // presets: copy all four as text (to keep or share), or paste ones copied before
+    head('Presets');
+    const act = (label, fn) => {
+      const b = document.createElement('button');
+      b.className = 'check act';
+      b.innerHTML = '<span class="box"></span><span></span>';
+      b.lastChild.textContent = label;
+      b.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const said = await fn();
+        b.lastChild.textContent = said;
+        setTimeout(() => { b.lastChild.textContent = label; }, 1500);
+      });
+      panel.appendChild(b);
+    };
+    act('Copy presets', async () => {
+      await api.copyText(JSON.stringify({ vizualize: 'presets', presets: layout.presets }));
+      return 'Copied';
+    });
+    act('Paste presets', async () => {
+      let got = null;
+      try {
+        const t = JSON.parse(await api.pasteText());
+        got = Array.isArray(t) ? t : t && Array.isArray(t.presets) ? t.presets : null;
+      } catch { got = null; }
+      if (!got || !got.length) return 'No presets to paste';
+      const d = VZ.defaults();
+      layout = { preset: 0, presets: d.map((p, i) => VZ.repair(got[i], p)) };
+      saveLayout();
+      return 'Pasted';
+    });
   }
   let ytSigned = false;
   if (api.youtubeStatus) api.youtubeStatus().then((s) => { ytSigned = !!s; renderPicker(); }).catch(() => {});
@@ -346,6 +380,10 @@
     stage.classList.toggle('bw', p.filter === 'Mono' || p.filter === 'Grain/mono');
     stage.classList.toggle('grain', p.filter === 'Grain' || p.filter === 'Grain/mono');
     stage.classList.toggle('dim', p.filter === 'Dim');
+    // Black / White: no visuals, just the colour, with the words in the other one
+    stage.classList.toggle('plain-black', p.filter === 'Black');
+    stage.classList.toggle('plain-white', p.filter === 'White');
+    if (p.filter === 'Black' || p.filter === 'White') setInk(p.filter === 'White');
     const scale = viewScale();
     const W = window.innerWidth, H = window.innerHeight;
     VZ.styleParts(stageParts, p, scale, shown, W);
@@ -894,10 +932,35 @@
     }
     return out;
   }
-  // the sound line: the shape of the sound right now, smoothed a little; the pixel runner: a step on every beat
-  const wavePathEl = stageParts.vizline.querySelector('path');
-  let wavePts = Array(45).fill(30);
-  const beat = { avg: 0, last: 0, gaps: [], period: 0.5, phase: 0, frame: -1, t: 0 };
+  // the sound line: the shape of the sound right now, loud and jagged, with two fading copies trailing behind;
+  // the pixel runner: a step on every beat
+  const waveEls = ['w0', 'w1', 'w2'].map((c) => stageParts.vizline.querySelector('.' + c));
+  const N_WAVE = 89;
+  let waveHist = [Array(N_WAVE).fill(30), Array(N_WAVE).fill(30), Array(N_WAVE).fill(30)];
+  let waveTick = 0;
+  function soundLine(musicOn, now) {
+    let pts;
+    if (audio && musicOn) {
+      audio.analyser.getByteTimeDomainData(audio.wave);
+      const w = audio.wave, step = Math.floor(w.length / 2 / (N_WAVE - 1));
+      // how loud it is right now: quiet parts get pushed up too, so the line is never calm while music plays
+      let peak = 0;
+      for (let i = 0; i < w.length; i += 8) peak = Math.max(peak, Math.abs(w[i] - 128));
+      const gain = 28 / Math.max(14, peak) * 1.6;
+      pts = Array.from({ length: N_WAVE }, (_, i) => 30 + Math.max(-29, Math.min(29, (w[i * step] - 128) * gain)));
+    } else if (musicOn) {
+      // no sound to listen to: a busy wave anyway
+      pts = Array.from({ length: N_WAVE }, (_, i) => 30 + Math.max(-29, Math.min(29,
+        (Math.sin(i / 2.2 + now * 9) * 18 + Math.sin(i * 1.7 - now * 23) * 8 + (Math.random() - 0.5) * 10) * (0.6 + 0.4 * Math.sin(now * 3 + i / 20)))));
+    } else pts = Array(N_WAVE).fill(30);
+    // the trails step back every few frames, so they hang a moment behind the line
+    if (++waveTick % 4 === 0) waveHist = [pts, waveHist[0], waveHist[1]];
+    else waveHist[0] = pts;
+    waveEls.forEach((el, k) => el.setAttribute('d', VZ.wavePath(waveHist[k])));
+  }
+  // beats: a sudden jump in the low notes. The tempo is the usual gap between beats (folded into 80–180 BPM),
+  // and the runner's steps are nudged toward the beats a little at a time, so it keeps an even pace
+  const beat = { prev: 0, flux: 0, last: 0, gaps: [], period: 0.5, phase: 0, frame: -1, t: 0 };
   function bassLevel() {
     const { data, ctx, analyser } = audio;
     const hzPerBin = ctx.sampleRate / analyser.fftSize;
@@ -905,41 +968,34 @@
     for (let i = Math.floor(40 / hzPerBin); i <= Math.ceil(150 / hzPerBin); i++) { sum += data[i]; n++; }
     return n ? sum / n / 255 : 0;
   }
-  function soundLine(musicOn, now) {
-    let pts;
-    if (audio && musicOn) {
-      audio.analyser.getByteTimeDomainData(audio.wave);
-      const w = audio.wave, step = Math.floor(w.length / 2 / 44);
-      pts = wavePts.map((_, i) => 30 + Math.max(-28, Math.min(28, (w[i * step] - 128) / 128 * 28 * 2.2)));
-    } else {
-      // no sound to listen to: a slow wave while music plays, flat when it's paused
-      const a = musicOn ? 16 : 0;
-      pts = wavePts.map((_, i) => 30 + a * Math.sin(i / 3 + now * 4) * Math.sin(i / 14 + now));
-    }
-    wavePts = wavePts.map((y, i) => y + (pts[i] - y) * 0.5);
-    wavePathEl.setAttribute('d', VZ.wavePath(wavePts));
-  }
   function pixelRunner(musicOn, now) {
     const dt = Math.min(0.1, beat.t ? now - beat.t : 0);
     beat.t = now;
     let frame = 0;
     if (musicOn) {
       if (audio) {
-        // a beat: the low notes jump well above what they've been lately
         const b = bassLevel();
-        if (b > beat.avg * 1.3 && b > 0.3 && now - beat.last > 0.27) {
-          const gap = now - beat.last;
+        const rise = Math.max(0, b - beat.prev);
+        beat.prev = b;
+        const onset = rise > Math.max(0.015, beat.flux * 2.5) && now - beat.last > 0.2;
+        beat.flux = beat.flux * 0.95 + rise * 0.05;
+        if (onset) {
+          let gap = now - beat.last;
           beat.last = now;
-          if (gap < 1.2) {
+          if (gap < 2) {
+            while (gap > 0.75) gap /= 2;
+            while (gap < 0.33) gap *= 2;
             beat.gaps.push(gap);
-            if (beat.gaps.length > 8) beat.gaps.shift();
-            const sorted = beat.gaps.slice().sort((x, y) => x - y);
-            beat.period = sorted[Math.floor(sorted.length / 2)];
+            if (beat.gaps.length > 16) beat.gaps.shift();
+            if (beat.gaps.length >= 4) {
+              const sorted = beat.gaps.slice().sort((x, y) => x - y);
+              beat.period += (sorted[Math.floor(sorted.length / 2)] - beat.period) * 0.15;
+            }
           }
-          // land the step on the beat
-          beat.phase = Math.round(beat.phase);
+          // a beat near where a step was due pulls the steps a little toward it; one far off is ignored
+          const off = beat.phase - Math.round(beat.phase);
+          if (Math.abs(off) < 0.35) beat.phase -= off * 0.3;
         }
-        beat.avg = beat.avg * 0.92 + b * 0.08;
       } else beat.period = 0.5;
       beat.phase += dt / beat.period;
       // one step per beat: two frames a step, four frames make the left and right step
@@ -1023,7 +1079,8 @@
   // three readings in a row agree, and never while the music is paused (the picture isn't changing then)
   let inkVotes = 0;
   api.onBrightness((b) => {
-    if (!inStage || frozen || !stage.classList.contains('has-visual') || inAd || userPaused || srcPaused) { inkVotes = 0; return; }
+    if (!inStage || frozen || !stage.classList.contains('has-visual') || inAd || userPaused || srcPaused
+      || stage.classList.contains('plain-black') || stage.classList.contains('plain-white')) { inkVotes = 0; return; }
     const flip = (!dark && b > 0.64) || (dark && b < 0.46);
     inkVotes = flip ? inkVotes + 1 : 0;
     if (inkVotes >= 3) { inkVotes = 0; setInk(!dark); }
@@ -1387,6 +1444,8 @@
     editEl.classList.toggle('f-grain', p.filter === 'Grain' || p.filter === 'Grain/mono');
     editEl.classList.toggle('f-mono', p.filter === 'Mono' || p.filter === 'Grain/mono');
     editEl.classList.toggle('f-dim', p.filter === 'Dim');
+    editEl.classList.toggle('f-black', p.filter === 'Black');
+    editEl.classList.toggle('f-white', p.filter === 'White');
     VZ.styleParts(parts, p, scale, () => true, W);
     fillEditLyrics();
     const laid = VZ.arrange(parts, p, W, H, scale, () => true, sqLay, linksLay);
@@ -1490,7 +1549,7 @@
       const x2 = sp[5].x + G;
       let y2 = nearBottom ? sp[3].y - G : sp[5].y + G;
       for (let k = 0; k < 30 && hits(x2, y2, 5 * G, G); k++) y2 += step;
-      const fIcon = '<span class="eicon" style="' + ({ Nothing: 'border: 1px dashed #fff', Grain: 'background: repeating-conic-gradient(#fff 0 25%, transparent 0 50%) 0 0 / 4px 4px', Mono: 'background: linear-gradient(90deg, #fff 50%, #6b6b6b 50%)', 'Grain/mono': 'background: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 4px 4px, linear-gradient(90deg, #fff 50%, #6b6b6b 50%)', Dim: 'border: 1px solid #fff; background: linear-gradient(180deg, #fff 50%, #6b6b6b 50%)' })[p.filter] + '"></span>';
+      const fIcon = '<span class="eicon" style="' + ({ Nothing: 'border: 1px dashed #fff', Grain: 'background: repeating-conic-gradient(#fff 0 25%, transparent 0 50%) 0 0 / 4px 4px', Mono: 'background: linear-gradient(90deg, #fff 50%, #6b6b6b 50%)', 'Grain/mono': 'background: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 4px 4px, linear-gradient(90deg, #fff 50%, #6b6b6b 50%)', Dim: 'border: 1px solid #fff; background: linear-gradient(180deg, #fff 50%, #6b6b6b 50%)', Black: 'background: #000; border: 1px solid #fff', White: 'background: #fff' })[p.filter] + '"></span>';
       html += row(x2, y2, btn('filter', 'Filter: ' + p.filter, fIcon, 'Filter: ' + p.filter) + btn('undo', 'Undo', ICON.undo, 'Undo') + btn('redo', 'Redo', ICON.redo, 'Redo'));
     }
     // the Add/Remove list: every block there is, by kind; red when it's on screen
@@ -1511,12 +1570,13 @@
     };
     const putCtl = (el, q) => { el.style.left = (q.x - 10) + 'px'; el.style.top = (q.y - 10) + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto'; };
     putCtl($('#e-add'), slide(sp[3].x, 0, true));
-    putCtl($('#e-exit'), slide(sp[3].x, H - G, true));
-    putCtl($('#e-reset'), slide(0, sp[1].y, false));
+    // the Edit square comes back as Exit (on the left, where it flew to); Reset sits at the bottom
+    putCtl($('#e-exit'), slide(0, sp[1].y, false));
+    putCtl($('#e-reset'), slide(sp[3].x, H - G, true));
     putCtl($('#e-preset'), slide(W - G, sp[1].y, false));
     // the buttons' labels (under them, on the bottom row with Exit) start at their button and run right; one that would run into
     // Exit (or its label) or off the window ends at its button instead
-    const ex = $('#e-exit'), exX = parseFloat(ex.style.left) + 10, exLab = ex.querySelector('.tip').offsetWidth || 40;
+    const ex = $('#e-reset'), exX = parseFloat(ex.style.left) + 10, exLab = ex.querySelector('.tip').offsetWidth || 40;
     const busy = [exX - exLab - 6, exX + G + 4];
     ui.querySelectorAll('.erow').forEach((r) => {
       const rx = parseFloat(r.style.left), atBottom = parseFloat(r.style.top) > H / 2;
@@ -1527,6 +1587,7 @@
         const w = tip.offsetWidth, cross = (a) => atBottom && a < busy[1] && a + w > busy[0];
         const flip = (bx + w > W) || (cross(bx) && !cross(bx + G - w));
         tip.classList.toggle('flip', flip);
+        tip.classList.toggle('up', !atBottom);
       });
     });
     $('#e-add').setAttribute('aria-expanded', String(ed.addOpen));
@@ -1668,7 +1729,7 @@
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') api.win('fullscreen-off'); });
   // visual page: the arrow keys press the four edge buttons, each pointing its way
   // (left: change visual, right: next preset, up: stick, down: exit)
-  const ARROWS = { ArrowLeft: '#c-change', ArrowRight: '#c-preset', ArrowUp: '#c-stick', ArrowDown: '#c-exit' };
+  const ARROWS = { ArrowLeft: '#c-change', ArrowRight: '#c-preset', ArrowUp: '#c-exit', ArrowDown: '#c-stick' };
   window.addEventListener('keydown', (e) => {
     if (screen !== 'stage' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || !ARROWS[e.key]) return;
     const b = $(ARROWS[e.key]);
