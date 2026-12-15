@@ -11,16 +11,30 @@
      filter: 'Nothing' | 'Grain' | 'Mono' | 'Grain/mono'
    The visual page and the edit page both place blocks from this, for whatever size the window is. */
 (() => {
-  const ORDER = ['cover', 'title', 'artist', 'album', 'date', 'timeline', 'lyrics', 'upnext', 'visual', 'viz'];
+  const ORDER = ['cover', 'title', 'artist', 'album', 'date', 'timeline', 'lyrics', 'upnext', 'visual', 'viz', 'vizline', 'vizrun', 'mprev', 'mplay', 'mnext'];
   const ITEMS = [['title', 'Song title'], ['cover', 'Album cover'], ['artist', 'Artist name'], ['album', 'Album name'], ['date', 'Release date'],
-    ['timeline', 'Timeline'], ['lyrics', 'Lyrics'], ['upnext', 'Up next'], ['visual', 'Visual name'], ['viz', 'Sound blocks']];
+    ['timeline', 'Timeline'], ['lyrics', 'Lyrics'], ['upnext', 'Up next'], ['visual', 'Visual name'], ['viz', 'Sound blocks'],
+    ['vizline', 'Sound line'], ['vizrun', 'Pixel runner'], ['mprev', 'Previous song'], ['mplay', 'Play/pause'], ['mnext', 'Next song']];
   const LABEL = Object.fromEntries(ITEMS);
   // the Add/Remove list, by kind
   const CATALOG = [
     { name: 'Song info', items: ['title', 'artist', 'album', 'date', 'cover', 'timeline', 'lyrics', 'upnext', 'visual'] },
-    { name: 'Visualizers', items: ['viz'] },
+    { name: 'Media controls', items: ['mprev', 'mplay', 'mnext'] },
+    { name: 'Visualizers', items: ['viz', 'vizline', 'vizrun'] },
   ];
+  // the visualizers show with or without a song
+  const VIZ_PARTS = ['viz', 'vizline', 'vizrun'];
   const TEXT_PARTS = ['title', 'artist', 'album', 'date', 'timeline', 'lyrics', 'upnext', 'visual'];
+  // the pixel runner: four frames of a little guy running (14 x 14 pixels; the passing frames sit a pixel higher, a bounce)
+  const RUN_FRAMES = ['<rect x="9" y="0" width="2" height="1"/><rect x="8" y="1" width="4" height="1"/><rect x="8" y="2" width="4" height="1"/><rect x="9" y="3" width="2" height="1"/><rect x="7" y="4" width="3" height="1"/><rect x="6" y="5" width="5" height="1"/><rect x="5" y="6" width="2" height="1"/><rect x="8" y="6" width="3" height="1"/><rect x="12" y="6" width="1" height="1"/><rect x="4" y="7" width="2" height="1"/><rect x="8" y="7" width="2" height="1"/><rect x="11" y="7" width="2" height="1"/><rect x="8" y="8" width="2" height="1"/><rect x="7" y="9" width="4" height="1"/><rect x="6" y="10" width="2" height="1"/><rect x="10" y="10" width="2" height="1"/><rect x="5" y="11" width="2" height="1"/><rect x="11" y="11" width="2" height="1"/><rect x="4" y="12" width="2" height="1"/><rect x="12" y="12" width="1" height="1"/><rect x="3" y="13" width="2" height="1"/><rect x="12" y="13" width="2" height="1"/>','<rect x="9" y="0" width="2" height="1"/><rect x="8" y="1" width="4" height="1"/><rect x="8" y="2" width="4" height="1"/><rect x="9" y="3" width="2" height="1"/><rect x="8" y="4" width="2" height="1"/><rect x="7" y="5" width="4" height="1"/><rect x="7" y="6" width="4" height="1"/><rect x="12" y="6" width="1" height="1"/><rect x="6" y="7" width="1" height="1"/><rect x="8" y="7" width="2" height="1"/><rect x="11" y="7" width="2" height="1"/><rect x="8" y="8" width="2" height="1"/><rect x="8" y="9" width="4" height="1"/><rect x="8" y="10" width="1" height="1"/><rect x="11" y="10" width="2" height="1"/><rect x="7" y="11" width="2" height="1"/><rect x="10" y="11" width="2" height="1"/><rect x="7" y="12" width="1" height="1"/><rect x="6" y="13" width="2" height="1"/>','<rect x="9" y="0" width="2" height="1"/><rect x="8" y="1" width="4" height="1"/><rect x="8" y="2" width="4" height="1"/><rect x="9" y="3" width="2" height="1"/><rect x="7" y="4" width="3" height="1"/><rect x="6" y="5" width="5" height="1"/><rect x="5" y="6" width="2" height="1"/><rect x="8" y="6" width="3" height="1"/><rect x="12" y="6" width="1" height="1"/><rect x="4" y="7" width="2" height="1"/><rect x="8" y="7" width="2" height="1"/><rect x="11" y="7" width="2" height="1"/><rect x="8" y="8" width="2" height="1"/><rect x="7" y="9" width="4" height="1"/><rect x="6" y="10" width="2" height="1"/><rect x="10" y="10" width="2" height="1"/><rect x="5" y="11" width="2" height="1"/><rect x="11" y="11" width="2" height="1"/><rect x="4" y="12" width="2" height="1"/><rect x="12" y="12" width="1" height="1"/><rect x="3" y="13" width="2" height="1"/><rect x="12" y="13" width="2" height="1"/>','<rect x="9" y="0" width="2" height="1"/><rect x="8" y="1" width="4" height="1"/><rect x="8" y="2" width="4" height="1"/><rect x="9" y="3" width="2" height="1"/><rect x="8" y="4" width="2" height="1"/><rect x="7" y="5" width="4" height="1"/><rect x="6" y="6" width="5" height="1"/><rect x="5" y="7" width="1" height="1"/><rect x="8" y="7" width="2" height="1"/><rect x="11" y="7" width="1" height="1"/><rect x="8" y="8" width="2" height="1"/><rect x="11" y="8" width="2" height="1"/><rect x="8" y="9" width="3" height="1"/><rect x="7" y="10" width="2" height="1"/><rect x="10" y="10" width="1" height="1"/><rect x="7" y="11" width="1" height="1"/><rect x="10" y="11" width="2" height="1"/><rect x="10" y="12" width="1" height="1"/><rect x="9" y="13" width="2" height="1"/>'];
+  const runSvg = (i) => '<svg class="run" viewBox="0 -1 14 15" shape-rendering="crispEdges" aria-label="Pixel runner"><g' + (i % 2 ? ' transform="translate(0 -1)"' : '') + '>' + RUN_FRAMES[i] + '</g></svg>';
+  // the sound line: a wave across, 176 x 60
+  const wavePath = (pts) => 'M' + pts.map((y, i) => (i * 176 / (pts.length - 1)).toFixed(1) + ' ' + y.toFixed(1)).join(' L');
+  const MEDIA_ICON = {
+    mprev: '<rect x="0" y="0" width="2" height="10"/><polygon points="10,0 2,5 10,10"/>',
+    mnext: '<rect x="8" y="0" width="2" height="10"/><polygon points="0,0 8,5 0,10"/>',
+    mplay: '<g class="i-pause"><rect x="1" y="0" width="3" height="10"/><rect x="6" y="0" width="3" height="10"/></g><polygon class="i-play" points="1,0 10,5 1,10"/>',
+  };
   const VIZ_COLS = [3, 5, 4, 6, 5, 3, 4, 2, 3, 5, 4, 3, 2, 3, 2, 1];
 
   // the settings each block can have, and the order the buttons step through them
@@ -263,6 +277,10 @@
       case 'lyrics': return '<div class="lyrics"><div class="lyr-track"><p class="now"><span data-f="l0">Current lyric line</span><span class="tr" data-f="t0"></span></p><p class="dim"><span data-f="l1">Next lyric line</span><span class="tr" data-f="t1"></span></p><p class="dim"><span data-f="l2">The line after that</span><span class="tr" data-f="t2"></span></p><p class="dim"><span data-f="l3">And one more</span><span class="tr" data-f="t3"></span></p><p class="dim"><span data-f="l4">And another</span><span class="tr" data-f="t4"></span></p></div><p class="rot"><span class="rot-tr" data-f="rot-tr"></span><span data-f="rot">look, i ain\'t even finna argue</span></p></div>';
       case 'upnext': return '<div class="col"><p class="muted">Up next</p><p class="strong" data-f="upnext">Next Song Title · Next Artist</p></div>';
       case 'visual': return '<div class="col"><p class="muted">Now showing</p><p class="strong" data-f="visual">Song Title (Official Visualizer)</p></div>';
+      case 'vizline': return '<svg class="wave" viewBox="0 0 176 60" preserveAspectRatio="none" aria-label="Sound line"><path d="' + wavePath(Array.from({ length: 45 }, (_, i) => 30 + Math.sin(i / 3) * 18 * Math.sin(i / 14))) + '"/></svg>';
+      case 'vizrun': return runSvg(0);
+      case 'mprev': case 'mplay': case 'mnext':
+        return '<button class="mctl" data-m="' + id + '" aria-label="' + LABEL[id] + '"><svg viewBox="0 0 10 10">' + MEDIA_ICON[id] + '</svg></button>';
       case 'viz': return '<div class="viz">' + VIZ_COLS.map((n) => '<div class="vc">' + '<span></span>'.repeat(n) + '</div>').join('') + '</div>';
       default: return '';
     }
@@ -401,7 +419,7 @@
   }
 
   window.VZ = {
-    ORDER, ITEMS, LABEL, CATALOG, TEXT_PARTS, G, H_ALIGNS, V_ALIGNS, SIZES, COLOURS, FONTS, WEIGHTS, BACKDROPS, LSTYLES, FILTERS, CAPS, WRAPS,
+    ORDER, ITEMS, LABEL, CATALOG, VIZ_PARTS, RUN_FRAMES, runSvg, wavePath, TEXT_PARTS, G, H_ALIGNS, V_ALIGNS, SIZES, COLOURS, FONTS, WEIGHTS, BACKDROPS, LSTYLES, FILTERS, CAPS, WRAPS,
     opt, lyricRows, spots, snap, touching, groupOf, squares, toPlaces, anchorOf, arrange, place, styleParts, buildPart, defaults, repair, fromOld,
   };
 })();

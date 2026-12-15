@@ -472,3 +472,24 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 /* the edit buttons: no black behind them */
 .erow .ebtn, .erow .esize { background: none; }
 .espot.on { background: #fff; }
+/* the sound blocks: whole-pixel squares, so the 1px gaps between them stay even at any size */
+.part .viz .vc span { width: round(down, calc(10px * var(--k)), 1px); height: round(down, calc(10px * var(--k)), 1px); }
+/* the sound line and the pixel runner */
+.part .wave { display: block; width: calc(176px * var(--k)); height: calc(60px * var(--k)); overflow: visible; }
+.part .wave path { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.part .run { display: block; width: calc(42px * var(--k)); height: calc(45px * var(--k)); fill: var(--ink); }
+/* the media control blocks: previous, play/pause, next */
+.part .mctl { display: block; width: calc(20px * var(--k)); height: calc(20px * var(--k)); padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+#stage .part .mctl { pointer-events: auto; }
+.part .mctl svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+.part .mctl .i-play { display: none; }
+.part.paused .mctl .i-play { display: inline; }
+.part.paused .mctl .i-pause { display: none; }
+/* the Add/Remove list: a pixel between rows, the squares along the left edge of the box */
+.elist { padding-left: 0; }
+.ecol { gap: 1px; }
+.ehead { margin-bottom: 19px; }
+/* Reset's name above its square, Preset's under it, both reading across */
+#edit #e-reset .tip.t-up { writing-mode: horizontal-tb; transform: none; left: 10px; right: auto; bottom: 35px; top: auto; }
+#edit #e-preset .tip.t-down { writing-mode: horizontal-tb; transform: none; right: 10px; left: auto; top: 35px; bottom: auto; }
+.ehead { white-space: nowrap; }

@@ -463,7 +463,7 @@ function startMediaCtl() {
 ipcMain.handle('media', (_e, action, appId) => {
   startMediaCtl();
   if (!mediaCtl) return false;
-  try { mediaCtl.stdin.write((action === 'play' ? 'play' : 'pause') + ' ' + (appId || '') + '\n'); } catch { return false; }
+  try { mediaCtl.stdin.write((['play', 'next', 'previous'].includes(action) ? action : 'pause') + ' ' + (appId || '') + '\n'); } catch { return false; }
   return true;
 });
 // ---------- YouTube account (optional) ----------

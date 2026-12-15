@@ -1,5 +1,5 @@
 # VIZUALIZE - stays running and pauses / plays the followed music app through the Windows media controls.
-# Reads one command per line: "pause <app id>" or "play <app id>".
+# Reads one command per line: "pause <app id>", "play <app id>", "next <app id>" or "previous <app id>".
 $ErrorActionPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
@@ -20,5 +20,8 @@ while ($true) {
     foreach ($s in $mgr.GetSessions()) { if ($appId -and $s.SourceAppUserModelId -eq $appId) { $session = $s } }
     if (-not $session) { $session = $mgr.GetCurrentSession() }
     if (-not $session) { continue }
-    if ($action -eq 'play') { $null = $session.TryPlayAsync() } else { $null = $session.TryPauseAsync() }
+    if ($action -eq 'play') { $null = $session.TryPlayAsync() }
+    elseif ($action -eq 'next') { $null = $session.TrySkipNextAsync() }
+    elseif ($action -eq 'previous') { $null = $session.TrySkipPreviousAsync() }
+    else { $null = $session.TryPauseAsync() }
 }

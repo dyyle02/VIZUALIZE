@@ -335,7 +335,7 @@
     const hasSong = !!(track && current && current.title);
     const shown = (id) => {
       if (!p.blocks[id]) return false;
-      if (!hasSong && id !== 'viz') return false;
+      if (!hasSong && !VZ.VIZ_PARTS.includes(id)) return false;
       if (id === 'date' && !meta.date) return false;
       if (id === 'album' && (!track || !track.album)) return false;
       if (id === 'lyrics' && !lyr.lines.length) return false;
@@ -866,7 +866,7 @@
       analyser.fftSize = 2048;
       analyser.smoothingTimeConstant = 0.6;
       ctx.createMediaStreamSource(stream).connect(analyser);
-      audio = { ctx, analyser, data: new Uint8Array(analyser.frequencyBinCount), stream };
+      audio = { ctx, analyser, data: new Uint8Array(analyser.frequencyBinCount), wave: new Uint8Array(analyser.fftSize), stream };
       api.log('sound visualizer: listening to system audio');
     } catch (err) {
       api.log('sound visualizer: could not listen to system audio (' + (err && err.message) + ')');
@@ -894,11 +894,73 @@
     }
     return out;
   }
+  // the sound line: the shape of the sound right now, smoothed a little; the pixel runner: a step on every beat
+  const wavePathEl = stageParts.vizline.querySelector('path');
+  let wavePts = Array(45).fill(30);
+  const beat = { avg: 0, last: 0, gaps: [], period: 0.5, phase: 0, frame: -1, t: 0 };
+  function bassLevel() {
+    const { data, ctx, analyser } = audio;
+    const hzPerBin = ctx.sampleRate / analyser.fftSize;
+    let sum = 0, n = 0;
+    for (let i = Math.floor(40 / hzPerBin); i <= Math.ceil(150 / hzPerBin); i++) { sum += data[i]; n++; }
+    return n ? sum / n / 255 : 0;
+  }
+  function soundLine(musicOn, now) {
+    let pts;
+    if (audio && musicOn) {
+      audio.analyser.getByteTimeDomainData(audio.wave);
+      const w = audio.wave, step = Math.floor(w.length / 2 / 44);
+      pts = wavePts.map((_, i) => 30 + Math.max(-28, Math.min(28, (w[i * step] - 128) / 128 * 28 * 2.2)));
+    } else {
+      // no sound to listen to: a slow wave while music plays, flat when it's paused
+      const a = musicOn ? 16 : 0;
+      pts = wavePts.map((_, i) => 30 + a * Math.sin(i / 3 + now * 4) * Math.sin(i / 14 + now));
+    }
+    wavePts = wavePts.map((y, i) => y + (pts[i] - y) * 0.5);
+    wavePathEl.setAttribute('d', VZ.wavePath(wavePts));
+  }
+  function pixelRunner(musicOn, now) {
+    const dt = Math.min(0.1, beat.t ? now - beat.t : 0);
+    beat.t = now;
+    let frame = 0;
+    if (musicOn) {
+      if (audio) {
+        // a beat: the low notes jump well above what they've been lately
+        const b = bassLevel();
+        if (b > beat.avg * 1.3 && b > 0.3 && now - beat.last > 0.27) {
+          const gap = now - beat.last;
+          beat.last = now;
+          if (gap < 1.2) {
+            beat.gaps.push(gap);
+            if (beat.gaps.length > 8) beat.gaps.shift();
+            const sorted = beat.gaps.slice().sort((x, y) => x - y);
+            beat.period = sorted[Math.floor(sorted.length / 2)];
+          }
+          // land the step on the beat
+          beat.phase = Math.round(beat.phase);
+        }
+        beat.avg = beat.avg * 0.92 + b * 0.08;
+      } else beat.period = 0.5;
+      beat.phase += dt / beat.period;
+      // one step per beat: two frames a step, four frames make the left and right step
+      frame = Math.floor(beat.phase * 2) % 4;
+    }
+    if (frame !== beat.frame) { beat.frame = frame; stageParts.vizrun.innerHTML = VZ.runSvg(frame); }
+  }
   (function vizFrame() {
     requestAnimationFrame(vizFrame);
-    if (!inStage || frozen || !preset().blocks.viz) return;
+    if (!inStage || frozen) return;
+    stageParts.mplay.classList.toggle('paused', !!(srcPaused || userPaused || !(current && current.playing)));
+    const p0 = preset();
+    const musicOn = !!(current && current.playing && !userPaused);
+    const now = performance.now() / 1000;
+    if (p0.blocks.vizline) soundLine(musicOn, now);
+    if (p0.blocks.vizrun) {
+      if (audio) audio.analyser.getByteFrequencyData(audio.data);
+      pixelRunner(musicOn, now);
+    }
+    if (!p0.blocks.viz) return;
     let target;
-    const musicOn = current && current.playing && !userPaused;
     if (audio && musicOn) target = bandLevels();
     else if (audio) target = vizLevels.map(() => 0);
     else {
@@ -942,6 +1004,14 @@
       if (!srcPaused) resumeVideo();
     }
   }
+
+  // the media control blocks: previous song, play/pause, next song (through Windows' media controls, like pause does)
+  ['mprev', 'mplay', 'mnext'].forEach((id) => stageParts[id].querySelector('.mctl').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (frozen) return;
+    if (id === 'mplay') togglePause();
+    else api.media(id === 'mnext' ? 'next' : 'previous', current && current.app);
+  }));
 
   // ---------- black or white, depending on the picture ----------
   let dark = false;
@@ -1341,10 +1411,11 @@
       else { const s = sq0[sel]; shape = ids.filter((k) => L.has(k)).map((k) => ({ dx: sq0[k].x - s.x, dy: sq0[k].y - s.y })); }
       // the spot a dragged block would snap to turns white
       const snapTo = land && land.ok ? VZ.spots(W, H).find((q) => q.x === land.x && q.y === land.y) : null;
-      VZ.spots(W, H).forEach((q) => shape.forEach((o) => { html += '<div class="espot' + (q === snapTo ? ' on' : '') + '" style="left: ' + (q.x + o.dx) + 'px; top: ' + (q.y + o.dy) + 'px"></div>'; }));
-      const bx = d ? VZ.snap(d.fx) : sq0[sel].x, by = d ? VZ.snap(d.fy) : sq0[sel].y;
-      html += '<div class="eline h" style="top: ' + by + 'px"></div><div class="eline h" style="top: ' + (by + G) + 'px"></div>'
-        + '<div class="eline v" style="left: ' + bx + 'px"></div><div class="eline v" style="left: ' + (bx + G) + 'px"></div>';
+      VZ.spots(W, H).forEach((q) => shape.forEach((o) => { html += '<div class="espot' + (snapTo && q.x === snapTo.x && q.y === snapTo.y ? ' on' : '') + '" style="left: ' + (q.x + o.dx) + 'px; top: ' + (q.y + o.dy) + 'px"></div>'; }));
+      // guide lines just outside the block's edges (the block being held, where it is now)
+      const bx = d ? Math.round(d.fx) : sq0[sel].x, by = d ? Math.round(d.fy) : sq0[sel].y;
+      html += '<div class="eline h" style="top: ' + (by - 1) + 'px"></div><div class="eline h" style="top: ' + (by + G) + 'px"></div>'
+        + '<div class="eline v" style="left: ' + (bx - 1) + 'px"></div><div class="eline v" style="left: ' + (bx + G) + 'px"></div>';
     }
     // the blocks
     ids.forEach((k) => {
@@ -1390,7 +1461,7 @@
       // only for text blocks: font, weight, caps, and fill / fit (that one for a single block)
       if (allText) {
         extra.push(btn('font', 'Font: ' + o.font, '<span class="eglyph" style="' + FONT_CSS[o.font] + '">Aa</span>', 'Font: ' + o.font + ' · ' + { Head: 'display', 'Sub head': 'mono', Body: 'sans serif' }[o.font]));
-        extra.push(btn('weight', 'Font weight: ' + (o.weight || 'Bold'), wIcon, 'Weight: ' + (o.weight || 'Bold')));
+        if (![...L].filter(isText).some((k) => VZ.opt(p, k).font === 'Head')) extra.push(btn('weight', 'Font weight: ' + (o.weight || 'Bold'), wIcon, 'Weight: ' + (o.weight || 'Bold')));
         extra.push(btn('caps', 'Caps: ' + o.caps, '<span class="eglyph small">' + { 'No caps': 'aa', 'First letter': 'Aa', 'All caps': 'AA' }[o.caps] + '</span>', 'Caps: ' + o.caps));
         if (L.size === 1 && sel !== 'timeline') extra.push(btn('wrap', 'Text: ' + o.wrap, o.wrap === 'Fit' ? ICON.fit : ICON.fill, o.wrap === 'Fit' ? 'Fit: drag the box to set its width' : 'Fill: one line until the edge'));
       }
