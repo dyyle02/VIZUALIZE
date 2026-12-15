@@ -1395,9 +1395,17 @@
       // only for the lyrics: how many lines, or brainrot
       if (hasLyrics) extra.push(btn('lstyle', 'Lyrics style: ' + lo.lstyle, lIcon, 'Style: ' + lo.lstyle));
       // a square apart from each other (the size buttons stay together), the block-specific ones a little further on
+      // the buttons sit along the bottom, unless what's highlighted is down there too: then they move to the top
+      // (one cell beyond the top spots, the same way they sit one cell beyond the bottom ones)
+      const nearBottom = [...L].some((k) => {
+        if (sq0[k] && sq0[k].y >= H - 160) return true;
+        const q = laid.pos[k], el = parts[k];
+        return q && el && q.y + el.offsetHeight > H - 100 && q.y < H;
+      });
+      const step = nearBottom ? G : -G;
       const x1 = sp[2].x + G, w1 = (main.length * 2 + 2 + (extra.length ? 1 + extra.length * 2 : 0)) * G;
-      let y1 = sp[2].y + G;
-      for (let k = 0; k < 30 && hits(x1, y1, w1, G); k++) y1 -= G;
+      let y1 = nearBottom ? sp[0].y - G : sp[2].y + G;
+      for (let k = 0; k < 30 && hits(x1, y1, w1, G); k++) y1 += step;
       html += row(x1, y1, main.join('') + (extra.length ? '<span class="egap"></span>' + extra.join('') : ''));
       // Fit: the box the text wraps inside, with its sides to drag
       if (L.size === 1 && o.wrap === 'Fit' && isText(sel) && sel !== 'timeline' && laid.pos[sel]) {
@@ -1407,8 +1415,8 @@
       }
       // the background buttons, one cell right of and below the bottom-middle spot: filter, undo, redo
       const x2 = sp[5].x + G;
-      let y2 = sp[5].y + G;
-      for (let k = 0; k < 30 && hits(x2, y2, 5 * G, G); k++) y2 -= G;
+      let y2 = nearBottom ? sp[3].y - G : sp[5].y + G;
+      for (let k = 0; k < 30 && hits(x2, y2, 5 * G, G); k++) y2 += step;
       const fIcon = '<span class="eicon" style="' + ({ Nothing: 'border: 1px dashed #fff', Grain: 'background: repeating-conic-gradient(#fff 0 25%, transparent 0 50%) 0 0 / 4px 4px', Mono: 'background: linear-gradient(90deg, #fff 50%, #6b6b6b 50%)', 'Grain/mono': 'background: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0 / 4px 4px, linear-gradient(90deg, #fff 50%, #6b6b6b 50%)', Dim: 'border: 1px solid #fff; background: linear-gradient(180deg, #fff 50%, #6b6b6b 50%)' })[p.filter] + '"></span>';
       html += row(x2, y2, btn('filter', 'Filter: ' + p.filter, fIcon, 'Filter: ' + p.filter) + btn('undo', 'Undo', ICON.undo, 'Undo') + btn('redo', 'Redo', ICON.redo, 'Redo'));
     }
@@ -1438,11 +1446,12 @@
     const ex = $('#e-exit'), exX = parseFloat(ex.style.left) + 10, exLab = ex.querySelector('.tip').offsetWidth || 40;
     const busy = [exX - exLab - 6, exX + G + 4];
     ui.querySelectorAll('.erow').forEach((r) => {
-      const rx = parseFloat(r.style.left);
+      const rx = parseFloat(r.style.left), atBottom = parseFloat(r.style.top) > H / 2;
       r.querySelectorAll('.ebtn').forEach((b) => {
         const tip = b.querySelector('.ctip');
         const bx = rx + b.offsetLeft;
-        const w = tip.offsetWidth, cross = (a) => a < busy[1] && a + w > busy[0];
+        // (Exit is only in the way when the buttons are along the bottom)
+        const w = tip.offsetWidth, cross = (a) => atBottom && a < busy[1] && a + w > busy[0];
         const flip = (bx + w > W) || (cross(bx) && !cross(bx + G - w));
         tip.classList.toggle('flip', flip);
       });

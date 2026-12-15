@@ -469,3 +469,5 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 #stage.dim.has-visual #dim, #edit.f-dim #edit-dim { opacity: 1; }
 /* sung lyric lines: grey, just a little see-through */
 .part .lyrics .lyr-track p.past { opacity: 0.9; }
+/* the edit buttons: no black behind them */
+.erow .ebtn, .erow .esize { background: none; }
