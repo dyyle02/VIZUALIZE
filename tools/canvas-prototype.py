@@ -123,7 +123,7 @@ head='''<!doctype html>
 <x-dc>
 <helmet>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600;700&amp;family=Outfit:wght@300;400;500;600;700&amp;family=Playfair+Display:wght@400;500;700&amp;display=swap" rel="stylesheet">
 <style>
 body{margin:0}
 </style>

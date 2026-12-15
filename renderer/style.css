@@ -1,3 +1,11 @@
+@font-face { font-family: 'Outfit'; font-weight: 300; src: url('fonts/outfit-latin-300-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Outfit'; font-weight: 400; src: url('fonts/outfit-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Outfit'; font-weight: 500; src: url('fonts/outfit-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Outfit'; font-weight: 600; src: url('fonts/outfit-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Outfit'; font-weight: 700; src: url('fonts/outfit-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Playfair Display'; font-weight: 400; src: url('fonts/playfair-display-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Playfair Display'; font-weight: 500; src: url('fonts/playfair-display-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Playfair Display'; font-weight: 700; src: url('fonts/playfair-display-latin-700-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Syne'; font-weight: 800; src: url('fonts/syne-latin-800-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Instrument Sans'; font-weight: 400; src: url('fonts/instrument-sans-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Instrument Sans'; font-weight: 500; src: url('fonts/instrument-sans-latin-500-normal.woff2') format('woff2'); }
@@ -540,3 +548,20 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 #short-panel .srow { display: flex; margin: 0; font-size: 10px; line-height: 10px; color: #a6a6a6; white-space: nowrap; }
 #short-panel .skey { width: 80px; flex: none; color: #fff; }
 #short-panel .srow + .srow { margin-top: 4px; }
+/* Body is Outfit now; Serif is Playfair Display */
+.part.f-body, .part.f-body .title, .part.f-body .muted, .part.f-body .strong, .part.f-body:not(.brainrot) .lyrics span { font-family: 'Outfit', system-ui, sans-serif; letter-spacing: 0; }
+.part.f-serif, .part.f-serif .title, .part.f-serif .muted, .part.f-serif .strong, .part.f-serif:not(.brainrot) .lyrics span { font-family: 'Playfair Display', Georgia, serif; letter-spacing: 0; }
+.part.f-body.w-light .title, .part.f-body.w-light .muted, .part.f-body.w-light .strong, .part.f-body.w-light .lyrics span { font-weight: 300 !important; }
+.part.f-body.w-regular .title, .part.f-body.w-regular .muted, .part.f-body.w-regular .strong, .part.f-body.w-regular .lyrics span { font-weight: 400 !important; }
+.part.f-serif.w-light .title, .part.f-serif.w-light .muted, .part.f-serif.w-light .strong, .part.f-serif.w-light .lyrics span { font-weight: 400 !important; }
+.part .run { height: calc(48px * var(--k)); } /* 14 x 16 pixels, 3px each */
+/* starting page: Settings' and Shortcuts' names lined up with the top of their square */
+#start [data-key="listen"] .tip-right, #start [data-key="exit"] .tip-right { top: calc(50% - 10px); bottom: auto; }
+/* Settings and Shortcuts open 40px to the right of their square */
+#media-panel, #short-panel { left: calc(100% + 30px); }
+/* Shortcuts: one list, a row each: the button, its key (as an icon), what it does */
+#short-panel .stable { display: grid; grid-template-columns: auto 20px auto; column-gap: 15px; row-gap: 1px; align-items: start; }
+#short-panel .sname { font-size: 10px; line-height: 10px; color: #fff; white-space: nowrap; }
+#short-panel .sdesc { font-size: 10px; line-height: 10px; color: #a6a6a6; white-space: nowrap; }
+#short-panel .sicon svg { display: block; width: 20px; height: 20px; fill: #fff; }
+#short-panel .ehead { margin: 0 0 19px; }

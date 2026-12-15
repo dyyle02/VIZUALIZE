@@ -1004,8 +1004,8 @@
         }
       } else beat.period = 0.5;
       beat.phase += dt / beat.period;
-      // one step per beat: two frames a step, four frames make the left and right step
-      frame = Math.floor(beat.phase * 2) % 4;
+      // one step per beat, four frames a step (the foot lands on the beat)
+      frame = Math.floor(beat.phase * 4) % 4;
     }
     if (frame !== beat.frame) { beat.frame = frame; stageParts.vizrun.innerHTML = VZ.runSvg(frame); }
   }
@@ -1434,7 +1434,7 @@
     undo: SV + '<rect x="6" y="5" width="9" height="2"/><rect x="15" y="5" width="2" height="9"/><rect x="5" y="14" width="12" height="2"/><path d="M7 1L1 6L7 11Z"/></svg>',
     redo: SV + '<rect x="5" y="5" width="9" height="2"/><rect x="3" y="5" width="2" height="9"/><rect x="3" y="14" width="12" height="2"/><path d="M13 1L19 6L13 11Z"/></svg>',
   };
-  const FONT_CSS = { Head: "font-family: 'Syne', sans-serif; font-weight: 800", 'Sub head': "font-family: 'IBM Plex Mono', ui-monospace, monospace", Body: "font-family: 'Instrument Sans', system-ui, sans-serif" };
+  const FONT_CSS = { Head: "font-family: 'Syne', sans-serif; font-weight: 800", 'Sub head': "font-family: 'IBM Plex Mono', ui-monospace, monospace", Body: "font-family: 'Outfit', system-ui, sans-serif", Serif: "font-family: 'Playfair Display', Georgia, serif" };
   const SWATCH = { 'Black/white': 'linear-gradient(135deg, #fff 50%, #000 50%)', Grey: '#a6a6a6', Red: '#ff2a2a' };
   const btn = (act, label, icon, tip) => '<button class="ebtn" data-act="' + act + '" aria-label="' + esc(label) + '">' + icon + '<span class="ctip">' + esc(tip) + '</span></button>';
   const row = (x, y, inner) => '<div class="erow" style="left: ' + x + 'px; top: ' + y + 'px">' + inner + '</div>';
@@ -1525,7 +1525,7 @@
       main.push(btn('backdrop', 'Backdrop: ' + o.backdrop, '<span class="eicon" style="' + bd + '"></span>', 'Backdrop: ' + o.backdrop));
       // only for text blocks: font, weight, caps, and fill / fit (that one for a single block)
       if (allText) {
-        extra.push(btn('font', 'Font: ' + o.font, '<span class="eglyph" style="' + FONT_CSS[o.font] + '">Aa</span>', 'Font: ' + o.font + ' · ' + { Head: 'display', 'Sub head': 'mono', Body: 'sans serif' }[o.font]));
+        extra.push(btn('font', 'Font: ' + o.font, '<span class="eglyph" style="' + FONT_CSS[o.font] + '">Aa</span>', 'Font: ' + o.font + ' · ' + { Head: 'display', 'Sub head': 'mono', Body: 'sans serif', Serif: 'serif' }[o.font]));
         if (![...L].filter(isText).some((k) => VZ.opt(p, k).font === 'Head')) extra.push(btn('weight', 'Font weight: ' + (o.weight || 'Bold'), wIcon, 'Weight: ' + (o.weight || 'Bold')));
         extra.push(btn('caps', 'Caps: ' + o.caps, '<span class="eglyph small">' + { 'No caps': 'aa', 'First letter': 'Aa', 'All caps': 'AA' }[o.caps] + '</span>', 'Caps: ' + o.caps));
         if (L.size === 1 && sel !== 'timeline') extra.push(btn('wrap', 'Text: ' + o.wrap, o.wrap === 'Fit' ? ICON.fit : ICON.fill, o.wrap === 'Fit' ? 'Fit: drag the box to set its width' : 'Fill: one line until the edge'));
