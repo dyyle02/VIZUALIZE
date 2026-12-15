@@ -1339,7 +1339,9 @@
       let shape = [{ dx: 0, dy: 0 }];
       if (d) shape = d.members.map((m) => ({ dx: m.dx, dy: m.dy }));
       else { const s = sq0[sel]; shape = ids.filter((k) => L.has(k)).map((k) => ({ dx: sq0[k].x - s.x, dy: sq0[k].y - s.y })); }
-      VZ.spots(W, H).forEach((q) => shape.forEach((o) => { html += '<div class="espot" style="left: ' + (q.x + o.dx) + 'px; top: ' + (q.y + o.dy) + 'px"></div>'; }));
+      // the spot a dragged block would snap to turns white
+      const snapTo = land && land.ok ? VZ.spots(W, H).find((q) => q.x === land.x && q.y === land.y) : null;
+      VZ.spots(W, H).forEach((q) => shape.forEach((o) => { html += '<div class="espot' + (q === snapTo ? ' on' : '') + '" style="left: ' + (q.x + o.dx) + 'px; top: ' + (q.y + o.dy) + 'px"></div>'; }));
       const bx = d ? VZ.snap(d.fx) : sq0[sel].x, by = d ? VZ.snap(d.fy) : sq0[sel].y;
       html += '<div class="eline h" style="top: ' + by + 'px"></div><div class="eline h" style="top: ' + (by + G) + 'px"></div>'
         + '<div class="eline v" style="left: ' + bx + 'px"></div><div class="eline v" style="left: ' + (bx + G) + 'px"></div>';

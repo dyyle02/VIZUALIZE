@@ -471,3 +471,4 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 .part .lyrics .lyr-track p.past { opacity: 0.9; }
 /* the edit buttons: no black behind them */
 .erow .ebtn, .erow .esize { background: none; }
+.espot.on { background: #fff; }
