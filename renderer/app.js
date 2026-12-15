@@ -105,7 +105,7 @@
 
   function openStart(back) {
     launching = false;
-    startEl.classList.remove('panel-open');
+    startEl.classList.remove('panel-open', 'short-open');
     ['exit', 'start', 'edit', 'listen'].forEach((k) => { const s = sqOf(k); s.style.transition = 'none'; s.style.transform = ''; });
     if (back || !firstOpen) {
       startEl.classList.add('sq-on', 'ready', 'title-on');
@@ -145,7 +145,7 @@
     if (launching || !startEl.classList.contains('ready')) return;
     launching = true;
     saveCross();
-    startEl.classList.remove('panel-open', 'ready');
+    startEl.classList.remove('panel-open', 'short-open', 'ready');
     const W = window.innerWidth, H = window.innerHeight;
     let longest = 0;
     ['exit', 'start', 'edit', 'listen'].forEach((k) => {
@@ -171,15 +171,21 @@
     if (!startEl.classList.contains('ready')) return;
     if (k === 'start') launch(() => show('stage'));
     else if (k === 'edit') launch(() => show('edit'));
-    else if (k === 'exit') launch(() => api.win('quit'));
-    else if (k === 'listen') {
+    else if (k === 'exit') {
+      // Shortcuts: the keys, and what the visual page's buttons do
+      startEl.classList.remove('panel-open');
+      startEl.classList.toggle('short-open');
+      b.setAttribute('aria-expanded', String(startEl.classList.contains('short-open')));
+    } else if (k === 'listen') {
+      startEl.classList.remove('short-open');
       startEl.classList.toggle('panel-open');
       b.setAttribute('aria-expanded', String(startEl.classList.contains('panel-open')));
       renderPicker();
     }
   }));
-  startEl.addEventListener('click', () => startEl.classList.remove('panel-open'));
+  startEl.addEventListener('click', () => startEl.classList.remove('panel-open', 'short-open'));
   $('#media-panel').addEventListener('click', (e) => e.stopPropagation());
+  $('#short-panel').addEventListener('click', (e) => e.stopPropagation());
 
   // media picker: only apps playing something right now; all browsers count as one "Browser"
   const BROWSERS = ['chrome', 'edge', 'firefox', 'opera', 'brave'];

@@ -528,3 +528,15 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 .part .wave path { stroke-linejoin: miter; stroke-linecap: square; }
 .part .wave .w1 { opacity: 0.45; }
 .part .wave .w2 { opacity: 0.2; }
+/* the name on the starting page: its capitals as tall as the squares (20px) */
+.logo { font-size: 30.8px; }
+/* Shortcuts (under the name): opens to the right of its square, lined up with its top */
+.short-wrap { position: relative; width: 40px; height: 40px; }
+#short-panel { position: absolute; left: calc(100% + 5px); top: 10px; display: none; flex-direction: column; gap: 1px; -webkit-app-region: no-drag; z-index: 5; }
+#start.short-open #short-panel { display: flex; }
+#start.short-open [data-key="exit"] .tip { opacity: 0 !important; }
+#short-panel .ehead { margin: 0 0 9px; }
+#short-panel .ehead:not(:first-child) { margin-top: 19px; }
+#short-panel .srow { display: flex; margin: 0; font-size: 10px; line-height: 10px; color: #a6a6a6; white-space: nowrap; }
+#short-panel .skey { width: 80px; flex: none; color: #fff; }
+#short-panel .srow + .srow { margin-top: 4px; }
