@@ -1373,7 +1373,7 @@
     const squares = ids.map((k) => (mine.has(k) ? { x: VZ.snap(sqShow[k].x), y: VZ.snap(sqShow[k].y) } : sq0[k]));
     const hits = (x, y, w = G, h = G) => squares.some((q) => q.x < x + w && q.x + G > x && q.y < y + h && q.y + G > y);
     const sp = VZ.spots(W, H);
-    if (sel && !d) {
+    if (sel) {
       const o = VZ.opt(p, sel);
       const allText = L.size > 0 && [...L].every(isText), hasLyrics = L.has('lyrics');
       const main = [], extra = [];
