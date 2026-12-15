@@ -565,3 +565,10 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 #short-panel .sdesc { font-size: 10px; line-height: 10px; color: #a6a6a6; white-space: nowrap; }
 #short-panel .sicon svg { display: block; width: 20px; height: 20px; fill: #fff; }
 #short-panel .ehead { margin: 0 0 19px; }
+/* Shortcuts: under its square, 40px down, centred on it; the visual page's list, then the edit page's on its right */
+#short-panel { left: 50%; top: calc(100% + 30px); transform: translateX(-50%); flex-direction: row; gap: 60px; align-items: flex-start; }
+#short-panel .ssec { display: flex; flex-direction: column; }
+#short-panel .stable { grid-template-columns: auto auto auto auto; column-gap: 15px; text-align: left; }
+#short-panel .swhere { font-size: 10px; line-height: 10px; color: #6b6b6b; white-space: nowrap; }
+#short-panel .sicon { min-height: 20px; }
+#short-panel .skeys { display: flex; gap: 1px; }
