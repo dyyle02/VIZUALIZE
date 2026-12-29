@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, session, webFrameMain, desktopCapturer, screen, net, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, session, webFrameMain, desktopCapturer, screen, net, clipboard, Menu } = require('electron');
 
 // every lookup (YouTube search, covers, lyrics, translation, ad lists) goes through Chrome's network stack,
 // which copes with the computer sleeping and with Windows proxy settings; Node's own fetch can get stuck
@@ -25,6 +25,7 @@ const http = require('http');
 const { spawn } = require('child_process');
 const yt = require('./youtube');
 const extras = require('./extras');
+const macMedia = require('./mac-media');
 
 let win = null;
 let server = null;
@@ -49,7 +50,8 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 // ---------- log (vizualize-log.txt in the app's data folder) ----------
 // kept next to VIZUALIZE.exe when packaged, so it's easy to find (and share) from the app folder
-const logFile = () => (app.isPackaged ? path.join(path.dirname(process.execPath), 'vizualize-log.txt') : path.join(app.getPath('userData'), 'vizualize-log.txt'));
+const besideApp = () => app.isPackaged && process.platform !== 'darwin';
+const logFile = () => (besideApp() ? path.join(path.dirname(process.execPath), 'vizualize-log.txt') : path.join(app.getPath('userData'), 'vizualize-log.txt'));
 function log(msg) {
   try {
     fs.mkdirSync(path.dirname(logFile()), { recursive: true });
@@ -67,7 +69,7 @@ function loadSettings() {
   // the layouts file next to VIZUALIZE.exe wins when it's as new as the settings or newer, so a layouts file
   // dropped into the app folder (a saved or shared one) is picked up when the app opens
   try {
-    if (!app.isPackaged) return;
+    if (!besideApp()) return;
     const lf = path.join(path.dirname(process.execPath), 'vizualize-layout.json');
     if (!fs.existsSync(lf)) return;
     let sm = 0;
@@ -82,7 +84,7 @@ function saveSettings() {
     fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
     fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2));
     // a copy of the layouts next to VIZUALIZE.exe, so they're easy to find and share
-    if (app.isPackaged) fs.writeFileSync(path.join(path.dirname(process.execPath), 'vizualize-layout.json'), JSON.stringify(settings.layout, null, 2));
+    if (besideApp()) fs.writeFileSync(path.join(path.dirname(process.execPath), 'vizualize-layout.json'), JSON.stringify(settings.layout, null, 2));
   } catch (e) { console.error(e); }
 }
 
@@ -159,8 +161,23 @@ function publishMedia() {
   send('media', { current, apps });
 }
 
+// a new list of what each app is playing (from now-playing.ps1 on Windows, mac-media.js on a Mac)
+function takeSessions(raw) {
+  sessions = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  for (const s of sessions) {
+    if (s.thumb) {
+      covers.set((s.artist + '|' + s.title).toLowerCase(), s.thumb);
+      delete s.thumb;
+      send('cover', { key: (s.artist + ' — ' + s.title).toLowerCase(), art: covers.get((s.artist + '|' + s.title).toLowerCase()) });
+    }
+  }
+  publishMedia();
+}
+
 function startWatcher() {
-  if (process.platform !== 'win32' || quitting) return;
+  if (quitting) return;
+  if (process.platform === 'darwin') { macMedia.start(takeSessions); return; }
+  if (process.platform !== 'win32') return;
   const src = fs.readFileSync(path.join(__dirname, 'now-playing.ps1'), 'utf8');
   const target = path.join(app.getPath('userData'), 'now-playing.ps1');
   fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -180,17 +197,7 @@ function startWatcher() {
       buf = buf.slice(i + 1);
       if (!line) continue;
       try {
-        const data = JSON.parse(line);
-        const raw = data.sessions;
-        sessions = Array.isArray(raw) ? raw : raw ? [raw] : [];
-        for (const s of sessions) {
-          if (s.thumb) {
-            covers.set((s.artist + '|' + s.title).toLowerCase(), s.thumb);
-            delete s.thumb;
-            send('cover', { key: (s.artist + ' — ' + s.title).toLowerCase(), art: covers.get((s.artist + '|' + s.title).toLowerCase()) });
-          }
-        }
-        publishMedia();
+        takeSessions(JSON.parse(line).sessions);
       } catch { /* partial line */ }
     }
   });
@@ -464,6 +471,7 @@ function startMediaCtl() {
   } catch { mediaCtl = null; }
 }
 ipcMain.handle('media', (_e, action, appId) => {
+  if (process.platform === 'darwin') return macMedia.control(action, appId);
   startMediaCtl();
   if (!mediaCtl) return false;
   try { mediaCtl.stdin.write((['play', 'next', 'previous'].includes(action) ? action : 'pause') + ' ' + (appId || '') + '\n'); } catch { return false; }
@@ -531,8 +539,17 @@ app.whenReady().then(async () => {
   startMediaCtl();
 });
 
+// a Mac needs a menu bar menu for Cmd+Q, Cmd+H and copy/paste; it leaves out Reload, so Cmd+R doesn't reset the app
+if (process.platform === 'darwin') {
+  app.whenReady().then(() => Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { role: 'appMenu', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] },
+    { role: 'editMenu' },
+    { role: 'windowMenu' },
+  ])));
+}
 app.on('before-quit', () => {
   quitting = true;
+  macMedia.stop();
   stopInk();
   if (watcher) watcher.kill();
   if (mediaCtl) mediaCtl.kill();

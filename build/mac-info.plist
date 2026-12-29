@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>VIZUALIZE asks Spotify and Music what song is playing, and pauses or skips it when you use its buttons.</string>
+  <key>NSAudioCaptureUsageDescription</key>
+  <string>VIZUALIZE listens to the sound your Mac is playing so the sound visualizers can move with the music. Nothing is recorded or saved.</string>
+  <key>NSScreenCaptureUsageDescription</key>
+  <string>VIZUALIZE needs this to hear the sound your Mac is playing, for the sound visualizers. Nothing is recorded or saved.</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>12.0</string>
+  <key>NSHumanReadableCopyright</key>
+  <string>Created by Dylan Le</string>
+</dict>
+</plist>

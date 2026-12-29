@@ -1,6 +1,6 @@
-# Every push to main builds the Windows app and puts it on the "Latest build" release,
-# so any computer can grab the newest VIZUALIZE-windows.zip from the Releases page.
-name: Build Windows app
+# Every push to main builds the Windows and Mac apps and puts them on the "Latest build" release,
+# so any computer can grab the newest VIZUALIZE from the Releases page.
+name: Build Windows and Mac apps
 
 on:
   push:
@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  windows:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,16 +31,56 @@ jobs:
           rm -rf VIZUALIZE
           mv VIZUALIZE-win32-x64 VIZUALIZE
           zip -qr -9 ../VIZUALIZE-windows.zip VIZUALIZE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: VIZUALIZE-windows.zip
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run package:mac
+      # not from an Apple developer account, so it's signed "ad hoc": enough for a Mac to run it after
+      # Open Anyway (Apple silicon Macs won't run an app with no signature at all)
+      - name: Sign and zip the apps
+        run: |
+          for arch in arm64 x64; do
+            app="dist/VIZUALIZE-darwin-$arch/VIZUALIZE.app"
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep "$app"
+          done
+          ditto -c -k --sequesterRsrc --keepParent dist/VIZUALIZE-darwin-arm64/VIZUALIZE.app VIZUALIZE-mac-apple-silicon.zip
+          ditto -c -k --sequesterRsrc --keepParent dist/VIZUALIZE-darwin-x64/VIZUALIZE.app VIZUALIZE-mac-intel.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: VIZUALIZE-mac-*.zip
+
+  release:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
       - name: Publish to the "Latest build" release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest VIZUALIZE-windows.zip \
+          gh release create latest VIZUALIZE-windows.zip VIZUALIZE-mac-apple-silicon.zip VIZUALIZE-mac-intel.zip \
+            --target "$GITHUB_SHA" \
             --title "Latest build" \
             --latest \
             --notes "The newest VIZUALIZE, built from the latest code (${GITHUB_SHA::7}).
 
-          Download **VIZUALIZE-windows.zip**, unzip it, and run \`VIZUALIZE.exe\`. Windows only.
+          **Windows:** download **VIZUALIZE-windows.zip**, unzip it, and run \`VIZUALIZE.exe\`. The first time, Windows may say \"Windows protected your PC\": click **More info**, then **Run anyway**.
 
-          The first time, Windows may say \"Windows protected your PC\": click **More info**, then **Run anyway**."
+          **Mac:** download **VIZUALIZE-mac-apple-silicon.zip** (M1 and newer) or **VIZUALIZE-mac-intel.zip** (older Intel Macs), unzip it and drag **VIZUALIZE** into Applications. The first time, macOS says it can't check the app: click **Done**, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. macOS then asks to let VIZUALIZE control Spotify or Music (so it knows the song) and to record sound (for the sound visualizers): allow both. Needs macOS 12 or newer; the sound visualizers listen to your Mac on macOS 14.2 or newer."

@@ -2,7 +2,7 @@
 
 Visuals that play along with the music you're listening to.
 
-VIZUALIZE is a Windows app that watches what's playing on your computer (Spotify and other music apps) and shows matching visuals full screen, in time with the song, with the song info and lyrics laid over the top.
+VIZUALIZE is a Windows and Mac app that watches what's playing on your computer (Spotify and other music apps) and shows matching visuals full screen, in time with the song, with the song info and lyrics laid over the top.
 
 ## What it shows
 
@@ -29,11 +29,15 @@ Videos are muted and kept in sync with the song. Press **Change visual** to step
 
 ## Download
 
-Get the newest version from [Releases](../../releases/latest): download **VIZUALIZE-windows.zip**, unzip it, and run `VIZUALIZE.exe`. A new build is made automatically every time the code changes.
+Get the newest version from [Releases](../../releases/latest). A new build is made automatically every time the code changes.
 
-The app isn't signed, so the first time Windows may say **"Windows protected your PC"**. Click **More info**, then **Run anyway**.
+**Windows:** download **VIZUALIZE-windows.zip**, unzip it, and run `VIZUALIZE.exe`. The app isn't signed, so the first time Windows may say **"Windows protected your PC"**. Click **More info**, then **Run anyway**.
 
-Windows only.
+**Mac:** download **VIZUALIZE-mac-apple-silicon.zip** (M1 and newer) or **VIZUALIZE-mac-intel.zip** (older Intel Macs), unzip it, and drag **VIZUALIZE** into Applications.
+- The app isn't from the App Store, so the first time macOS says it can't check it. Click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+- macOS asks to let VIZUALIZE control **Spotify** or **Music**: allow it, that's how it knows the song. On a Mac it follows Spotify and Apple Music.
+- It also asks to record your Mac's sound, for the sound visualizers. Nothing is recorded or saved. Without it (or before macOS 14.2) the visualizers still move, just not to the actual sound.
+- Needs macOS 12 or newer.
 
 ## No ads (optional): sign in with YouTube Premium
 
@@ -66,6 +70,12 @@ To build the Windows app into `dist/`:
 
 ```
 npm run package
+```
+
+To build the Mac apps (Apple silicon and Intel) into `dist/`, on a Mac:
+
+```
+npm run package:mac
 ```
 
 ## Note
