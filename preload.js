@@ -28,5 +28,13 @@ contextBridge.exposeInMainWorld('storm', {
   restartInfo: () => ipcRenderer.invoke('restart-info'),
   restart: (page) => ipcRenderer.invoke('restart', page),
   copyText: (t) => ipcRenderer.invoke('copy-text', t),
+  // widgets
+  onWidget: (cb) => ipcRenderer.on('widget', (_e, w) => cb(w)),
+  onLayout: (cb) => ipcRenderer.on('layout', (_e, l) => cb(l)),
+  widgetAdd: () => ipcRenderer.invoke('widget-add'),
+  widgetClear: () => ipcRenderer.invoke('widget-clear'),
+  widgetCount: () => ipcRenderer.invoke('widget-count'),
+  widgetSet: (change) => ipcRenderer.invoke('widget-set', change),
+  widgetListen: () => ipcRenderer.invoke('widget-listen'),
   pasteText: () => ipcRenderer.invoke('paste-text'),
 });

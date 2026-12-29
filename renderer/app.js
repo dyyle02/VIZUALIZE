@@ -7,6 +7,11 @@
   const SPEED = 450; // px per second, for the opening logo
   // the squares' screen-change flights take as long as the opening move of the logo squares
   let SCREEN_TIME = 0.25;
+  // a widget: this same page in its own small window, always on the visual page (see "widgets" in main.js)
+  const query = new URLSearchParams(typeof location === 'object' ? location.search : '');
+  const WIDGET = query.has('widget');
+  const NO_VIDEO = WIDGET && query.get('video') === '0';
+  if (WIDGET) { body.classList.add('widget'); document.documentElement.classList.toggle('see-through', NO_VIDEO); }
 
   // ======================================================================
   // saved settings: which apps to follow, and the four layout presets
@@ -16,17 +21,20 @@
   const preset = () => layout.presets[layout.preset];
   let saveTimer = null;
   function saveLayout() {
+    if (WIDGET) { api.widgetSet({ preset: layout.preset }); return; } // a widget only picks which preset it shows
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => api.setLayout(layout), 250);
   }
+  function useLayout(L) {
+    if (!L || !Array.isArray(L.presets)) return;
+    const d = VZ.defaults();
+    // presets saved by the old edit page are turned into blocks the first time
+    layout = { preset: Math.min(d.length - 1, Math.max(0, L.preset | 0)), presets: d.map((p, i) => VZ.repair(L.presets[i], p)) };
+  }
   api.settings().then((s) => {
     if (s && Array.isArray(s.apps)) apps = s.apps;
-    const L = s && s.layout;
-    if (L && Array.isArray(L.presets)) {
-      const d = VZ.defaults();
-      // presets saved by the old edit page are turned into blocks the first time
-      layout = { preset: Math.min(d.length - 1, Math.max(0, L.preset | 0)), presets: d.map((p, i) => VZ.repair(L.presets[i], p)) };
-    }
+    useLayout(s && s.layout);
+    if (WIDGET) { useWidget(s && s.widget); show('stage'); return; }
     if (screen === 'edit') renderEdit();
     if (screen === 'stage') applyStage();
   });
@@ -271,6 +279,12 @@
       saveLayout();
       return 'Pasted';
     });
+    // widgets: the visual page in its own small windows (right-click one for its menu)
+    if (api.widgetAdd) {
+      head('Widgets');
+      act('Add a widget', async () => { await api.widgetAdd(); return 'Added'; });
+      act('Remove all widgets', async () => { const n = await api.widgetCount(); await api.widgetClear(); return n ? 'Removed' : 'No widgets to remove'; });
+    }
   }
   let ytSigned = false;
   if (api.youtubeStatus) api.youtubeStatus().then((s) => { ytSigned = !!s; renderPicker(); }).catch(() => {});
@@ -344,7 +358,7 @@
     flashTips(stage);
     updatePresetTip();
     applyStage();
-    startAudio();
+    if (WIDGET) api.widgetListen(); else startAudio();
     if (track && current && current.title) loadTrack(); else syncState();
   }
 
@@ -470,6 +484,8 @@
       });
       if (l.lines.length) getEnglish(2);
     });
+    // a widget without the video: just the words and shapes
+    if (NO_VIDEO) { stage.classList.remove('loading'); return; }
     let list = await api.findVisuals(track).catch(() => []);
     // nothing found can mean the connection wasn't ready (just woke up, just went online): try twice more
     for (let tryAgain = 0; tryAgain < 2 && !list.length && my === seq; tryAgain++) {
@@ -916,6 +932,7 @@
       api.log('sound visualizer: could not listen to system audio (' + (err && err.message) + ')');
     }
   }
+  if (WIDGET) window.__vzListen = startAudio;
   function stopAudio() {
     if (!audio) return;
     audio.stream.getTracks().forEach((t) => t.stop());
@@ -1045,7 +1062,7 @@
   let playTimer = null;
   let clickTimer = null;
   stage.addEventListener('dblclick', (e) => {
-    if (e.target.closest('.ctl, .handle-row') || frozen) return;
+    if (WIDGET || e.target.closest('.ctl, .handle-row') || frozen) return;
     clearTimeout(clickTimer);
     api.win('maximize-toggle');
   });
@@ -1127,11 +1144,27 @@
   });
   $('#c-stick').addEventListener('click', async (e) => {
     e.stopPropagation();
+    if (WIDGET) { useWidget(await api.widgetSet({ top: !stuck })); return; }
     stuck = !stuck;
     await api.win(stuck ? 'stick' : 'unstick');
     $('#stick-tip').textContent = stuck ? 'Unstick' : 'Stick';
     $('#c-stick').setAttribute('aria-label', stuck ? 'Unstick' : 'Stick');
   });
+  // a widget's own settings: which preset it shows, and whether it's on the desktop or on top of other windows
+  function useWidget(w) {
+    if (!w) return;
+    layout.preset = Math.min(layout.presets.length - 1, Math.max(0, w.preset | 0));
+    stuck = !!w.top;
+    const name = stuck ? 'Put on desktop' : 'Put on top';
+    $('#stick-tip').textContent = name;
+    $('#c-stick').setAttribute('aria-label', name);
+    if (screen === 'stage') { updatePresetTip(); titleMeasured = ''; applyStage(); }
+  }
+  if (WIDGET) {
+    api.onWidget(useWidget);
+    // presets changed on the edit page show in the widgets right away
+    api.onLayout((L) => { const mine = layout.preset; useLayout(L); useWidget({ preset: mine, top: stuck }); });
+  }
   $('#c-min').addEventListener('click', (e) => { e.stopPropagation(); api.win('minimize'); });
   // the same buttons in the top row of the start and edit pages
   document.querySelectorAll('.win-btn[data-win]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); api.win(b.dataset.win); }));
@@ -1739,7 +1772,7 @@
   window.addEventListener('keydown', (e) => {
     if (screen !== 'stage' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || !ARROWS[e.key]) return;
     const b = $(ARROWS[e.key]);
-    if (!b) return;
+    if (!b || (WIDGET && e.key === 'ArrowUp')) return; // a widget has no Exit
     e.preventDefault();
     wake(); // the controls show, so you see which button was pressed
     b.click();
@@ -1768,6 +1801,7 @@
   })();
 
   // opening: the starting page, or (after Ctrl+R) the page the app was on before it restarted
+  if (WIDGET) return; // it opens on the visual page as soon as its settings are read
   show('start');
   (async () => {
     let info = null;

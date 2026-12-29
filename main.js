@@ -28,12 +28,15 @@ const extras = require('./extras');
 const macMedia = require('./mac-media');
 
 let win = null;
+const widgetWins = new Map(); // the open widgets, by id
+const allWins = () => [win, ...widgetWins.values()].filter((w) => w && !w.isDestroyed());
+const winOf = (e) => { const w = BrowserWindow.fromWebContents(e.sender); return w && !w.isDestroyed() ? w : null; };
+const widgetOf = (w) => { for (const [id, x] of widgetWins) if (x === w) return (settings.widgets || []).find((c) => c.id === id) || null; return null; };
 let server = null;
 let port = 0;
 let watcher = null;
 let quitting = false;
 let sessions = [];
-let inkTimer = null;
 let lastSig = '';
 const covers = new Map(); // album covers straight from the music app, by artist|title
 
@@ -136,7 +139,7 @@ const APP_NAMES = {
 const appName = (key) => APP_NAMES[key] || key.charAt(0).toUpperCase() + key.slice(1);
 
 function send(channel, payload) {
-  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+  for (const w of allWins()) w.webContents.send(channel, payload);
 }
 
 function publishMedia() {
@@ -210,12 +213,14 @@ function startWatcher() {
 }
 
 // ---------- black or white UI: how bright is the picture? ----------
-function startInk() {
-  stopInk();
-  inkTimer = setInterval(async () => {
-    if (!win || win.isDestroyed() || win.isMinimized()) return;
+const inkTimers = new Map(); // one reading per window that asked for it
+function startInk(w) {
+  stopInk(w);
+  inkTimers.set(w, setInterval(async () => {
+    if (w.isDestroyed()) return stopInk(w);
+    if (w.isMinimized() || !w.isVisible()) return;
     try {
-      const img = await win.webContents.capturePage();
+      const img = await w.webContents.capturePage();
       const small = img.resize({ width: 32, height: 18, quality: 'good' });
       const bmp = small.toBitmap(); // BGRA
       let sum = 0;
@@ -223,16 +228,58 @@ function startInk() {
       for (let i = 0; i < bmp.length; i += 4) {
         sum += (0.0722 * bmp[i] + 0.7152 * bmp[i + 1] + 0.2126 * bmp[i + 2]) / 255;
       }
-      send('brightness', sum / n);
+      if (!w.isDestroyed()) w.webContents.send('brightness', sum / n);
     } catch { /* window busy */ }
-  }, 600);
+  }, 600));
 }
-function stopInk() {
-  if (inkTimer) clearInterval(inkTimer);
-  inkTimer = null;
+function stopInk(w) {
+  for (const x of w ? [w] : [...inkTimers.keys()]) { clearInterval(inkTimers.get(x)); inkTimers.delete(x); }
 }
 
 // ---------- window ----------
+const PAGE_PREFS = {
+  preload: path.join(__dirname, 'preload.js'),
+  contextIsolation: true,
+  nodeIntegration: false,
+  autoplayPolicy: 'no-user-gesture-required',
+  backgroundThrottling: false,
+  webviewTag: true,
+};
+// the parts every window with the visual page needs (the app's own window and the widgets)
+function setUpPage(w) {
+  // the hidden YouTube page: never let it open windows or navigate away from YouTube
+  // the hidden YouTube page gets the ad remover, and ad servers are blocked outright
+  w.webContents.on('will-attach-webview', (_e, prefs) => {
+    prefs.preload = path.join(__dirname, 'yt-preload.js');
+    prefs.contextIsolation = false;
+    prefs.nodeIntegration = false;
+  });
+  w.webContents.on('did-attach-webview', (_e, guest) => {
+    guest.setAudioMuted(true);
+    guest.setWindowOpenHandler(() => ({ action: 'deny' }));
+    guest.on('will-navigate', (ev, url) => { if (!/^https:\/\/(www\.|m\.)?youtube\.com\//.test(url)) ev.preventDefault(); });
+  });
+  w.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  // hide YouTube's own player overlays (title bar, logo, "more videos", end cards) inside the embed
+  const HIDE_YT = `(() => {
+    if (document.getElementById('storm-clean')) return;
+    const s = document.createElement('style');
+    s.id = 'storm-clean';
+    s.textContent = '.ytp-chrome-top,.ytp-chrome-bottom,.ytp-gradient-top,.ytp-gradient-bottom,.ytp-watermark,.ytp-youtube-button,.ytp-pause-overlay,.ytp-pause-overlay-container,.ytp-show-cards-title,.ytp-ce-element,.ytp-cards-teaser,.ytp-cards-button,.ytp-endscreen-content,.ytp-videowall-still,.ytp-paid-content-overlay,.ytp-title,.ytp-impression-link,.ytp-spinner,.ytp-contextmenu,.iv-branding,.annotation,.branding-img,.ytp-overflow-button,.ytp-share-button,.ytp-watch-later-button,.ytp-large-play-button{display:none!important;opacity:0!important}';
+    (document.head || document.documentElement).appendChild(s);
+  })()`;
+  w.webContents.on('did-frame-finish-load', (_e, isMain, processId, routingId) => {
+    if (isMain) return;
+    try {
+      const f = webFrameMain.fromId(processId, routingId);
+      if (f && /youtube(-nocookie)?\.com\/embed/.test(f.url)) f.executeJavaScript(HIDE_YT).catch(() => {});
+    } catch { /* frame gone */ }
+  });
+}
+
 async function createWindow() {
   await startServer();
   try { fs.writeFileSync(logFile(), 'VIZUALIZE log\n'); } catch { /* ignore */ }
@@ -266,22 +313,9 @@ async function createWindow() {
     title: 'VIZUALIZE',
     icon: path.join(__dirname, 'renderer', 'icon.ico'),
     show: false,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      autoplayPolicy: 'no-user-gesture-required',
-      backgroundThrottling: false,
-      webviewTag: true,
-    },
+    webPreferences: PAGE_PREFS,
   });
-  // the hidden YouTube page: never let it open windows or navigate away from YouTube
-  // the hidden YouTube page gets the ad remover, and ad servers are blocked outright
-  win.webContents.on('will-attach-webview', (_e, prefs) => {
-    prefs.preload = path.join(__dirname, 'yt-preload.js');
-    prefs.contextIsolation = false;
-    prefs.nodeIntegration = false;
-  });
+  setUpPage(win);
   // no ad blocking (it stopped videos loading); thumbnails and channel pictures are never shown, so skipping them
   // just makes the hidden page load faster. Ads that play are covered and skipped by the visual page
   // also: videos played here never go into the YouTube account's watch history (when signed in with Premium),
@@ -291,30 +325,6 @@ async function createWindow() {
     '*://www.youtube.com/api/stats/watchtime*', '*://www.youtube.com/api/stats/playback*',
     '*://s.youtube.com/api/stats/watchtime*', '*://s.youtube.com/api/stats/playback*',
   ] }, (_d, cb) => cb({ cancel: true }));
-  win.webContents.on('did-attach-webview', (_e, guest) => {
-    guest.setAudioMuted(true);
-    guest.setWindowOpenHandler(() => ({ action: 'deny' }));
-    guest.on('will-navigate', (ev, url) => { if (!/^https:\/\/(www\.|m\.)?youtube\.com\//.test(url)) ev.preventDefault(); });
-  });
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/.test(url)) shell.openExternal(url);
-    return { action: 'deny' };
-  });
-  // hide YouTube's own player overlays (title bar, logo, "more videos", end cards) inside the embed
-  const HIDE_YT = `(() => {
-    if (document.getElementById('storm-clean')) return;
-    const s = document.createElement('style');
-    s.id = 'storm-clean';
-    s.textContent = '.ytp-chrome-top,.ytp-chrome-bottom,.ytp-gradient-top,.ytp-gradient-bottom,.ytp-watermark,.ytp-youtube-button,.ytp-pause-overlay,.ytp-pause-overlay-container,.ytp-show-cards-title,.ytp-ce-element,.ytp-cards-teaser,.ytp-cards-button,.ytp-endscreen-content,.ytp-videowall-still,.ytp-paid-content-overlay,.ytp-title,.ytp-impression-link,.ytp-spinner,.ytp-contextmenu,.iv-branding,.annotation,.branding-img,.ytp-overflow-button,.ytp-share-button,.ytp-watch-later-button,.ytp-large-play-button{display:none!important;opacity:0!important}';
-    (document.head || document.documentElement).appendChild(s);
-  })()`;
-  win.webContents.on('did-frame-finish-load', (_e, isMain, processId, routingId) => {
-    if (isMain) return;
-    try {
-      const f = webFrameMain.fromId(processId, routingId);
-      if (f && /youtube(-nocookie)?\.com\/embed/.test(f.url)) f.executeJavaScript(HIDE_YT).catch(() => {});
-    } catch { /* frame gone */ }
-  });
   win.once('ready-to-show', () => {
     // full screen or maximized like it was last (after Ctrl+R, or the last time the app was closed), on the same screen
     const w = (process.argv.find((a) => a.startsWith('--resume-win=')) || '').slice('--resume-win='.length);
@@ -345,14 +355,143 @@ async function createWindow() {
   win.on('leave-full-screen', () => { send('fullscreen', false); if (pullOut) pullOut(); });
   // dragging the window to the top of the screen (Windows snap) goes full screen, over the taskbar
   win.on('maximize', () => { win.unmaximize(); win.setFullScreen(true); });
+  // with widgets out, closing the app's window only puts it away: the widgets keep going
+  win.on('close', (e) => {
+    if (quitting || !widgetWins.size) return;
+    e.preventDefault();
+    hideMain();
+  });
   await win.loadURL(`http://127.0.0.1:${port}/`);
 }
+function hideMain() {
+  if (!win || win.isDestroyed()) return;
+  resumeTo = '';
+  const away = () => { win.hide(); win.loadURL(`http://127.0.0.1:${port}/`); }; // back to the starting page, nothing left playing
+  if (win.isFullScreen()) { win.once('leave-full-screen', away); win.setFullScreen(false); } else away();
+}
+function showMain() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
 
-ipcMain.handle('settings', () => settings);
+// ---------- widgets ----------
+// a widget is the visual page in its own small window: no Exit, no window buttons. Each one keeps its own place, size,
+// preset, whether it shows the video, and whether it sits on the desktop (behind other windows) or on top of them.
+// They're saved in settings.widgets and come back when the app opens. Right-click one for its menu
+const saveWidgets = () => { clearTimeout(saveWidgets.t); saveWidgets.t = setTimeout(saveSettings, 400); };
+function placeWidget(w, cfg) {
+  if (cfg.top) w.setAlwaysOnTop(true, 'floating');
+  // Mac: one level under normal windows, still above the desktop's icons, so it can be clicked and moved
+  else if (process.platform === 'darwin') w.setAlwaysOnTop(true, 'normal', -1);
+  // Windows has no such level: an ordinary window that other windows can cover
+  else w.setAlwaysOnTop(false);
+}
+function openWidget(cfg) {
+  const area = screen.getAllDisplays().map((d) => d.workArea);
+  const b = cfg.bounds;
+  if (!b || !area.some((a) => b.x < a.x + a.width - 40 && b.x + b.width > a.x + 40 && b.y < a.y + a.height - 40 && b.y + 20 > a.y)) {
+    const a = screen.getPrimaryDisplay().workArea;
+    const n = widgetWins.size;
+    cfg.bounds = { width: 480, height: 270, x: a.x + a.width - 500 - (n % 5) * 40, y: a.y + 20 + (n % 5) * 40 };
+  }
+  const clear = cfg.video === false; // no video: just the words and shapes, straight on the wallpaper
+  const w = new BrowserWindow({
+    ...cfg.bounds, minWidth: 200, minHeight: 113, frame: false, show: false, title: 'VIZUALIZE widget',
+    transparent: clear, backgroundColor: clear ? '#00000000' : '#000000', hasShadow: false, roundedCorners: false,
+    skipTaskbar: true, fullscreenable: false, maximizable: false, minimizable: false, acceptFirstMouse: true,
+    icon: path.join(__dirname, 'renderer', 'icon.ico'), webPreferences: PAGE_PREFS,
+  });
+  widgetWins.set(cfg.id, w);
+  setUpPage(w);
+  if (process.platform === 'darwin') {
+    w.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true });
+    w.setHiddenInMissionControl(true);
+  }
+  placeWidget(w, cfg);
+  w.once('ready-to-show', () => { if (!w.isDestroyed()) w.showInactive(); });
+  const keep = () => { if (!w.isDestroyed()) { cfg.bounds = w.getBounds(); saveWidgets(); } };
+  w.on('move', keep);
+  w.on('resize', keep);
+  w.on('closed', () => {
+    stopInk(w);
+    if (widgetWins.get(cfg.id) !== w) return; // being swapped for a new window
+    widgetWins.delete(cfg.id);
+    if (quitting) return;
+    settings.widgets = settings.widgets.filter((c) => c !== cfg);
+    saveSettings();
+    if (win && !win.isDestroyed() && !win.isVisible() && !widgetWins.size) showMain(); // never leave the app running with nothing to see
+  });
+  w.webContents.on('context-menu', () => widgetMenu(w, cfg));
+  w.loadURL(`http://127.0.0.1:${port}/?widget=1${clear ? '&video=0' : ''}`);
+  return w;
+}
+function addWidget(from) {
+  settings.widgets = settings.widgets || [];
+  const cfg = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    preset: from ? from.preset : (settings.layout && settings.layout.preset) || 0, top: from ? from.top : false, video: from ? from.video : true, bounds: null,
+  };
+  settings.widgets.push(cfg);
+  saveSettings();
+  openWidget(cfg);
+  log('widget added');
+}
+// see-through or not can only be chosen when a window is made, so switching the video makes the window again in the same place
+function setWidgetVideo(cfg, on) {
+  cfg.video = on;
+  saveWidgets();
+  const old = widgetWins.get(cfg.id);
+  widgetWins.delete(cfg.id);
+  openWidget(cfg);
+  if (old && !old.isDestroyed()) old.destroy();
+}
+function setWidgetTop(w, cfg, top) {
+  cfg.top = top;
+  placeWidget(w, cfg);
+  saveWidgets();
+  w.webContents.send('widget', cfg);
+}
+function widgetMenu(w, cfg) {
+  const many = ((settings.layout && settings.layout.presets) || [0, 0, 0, 0]).length;
+  Menu.buildFromTemplate([
+    { label: 'On the desktop', type: 'radio', checked: !cfg.top, click: () => setWidgetTop(w, cfg, false) },
+    { label: 'On top of other windows', type: 'radio', checked: !!cfg.top, click: () => setWidgetTop(w, cfg, true) },
+    { type: 'separator' },
+    ...Array.from({ length: many }, (_, i) => ({
+      label: 'Preset ' + (i + 1), type: 'radio', checked: cfg.preset === i,
+      click: () => { cfg.preset = i; saveWidgets(); w.webContents.send('widget', cfg); },
+    })),
+    { type: 'separator' },
+    { label: 'Show video', type: 'checkbox', checked: cfg.video !== false, click: () => setWidgetVideo(cfg, cfg.video === false) },
+    { type: 'separator' },
+    { label: 'Add another widget', click: () => addWidget(cfg) },
+    { label: 'Remove this widget', click: () => w.close() },
+    { type: 'separator' },
+    { label: 'Open VIZUALIZE', click: showMain },
+    { label: 'Quit VIZUALIZE', click: () => app.quit() },
+  ]).popup({ window: w });
+}
+ipcMain.handle('widget-add', () => { addWidget(); return widgetWins.size; });
+ipcMain.handle('widget-clear', () => { for (const w of [...widgetWins.values()]) w.close(); return 0; });
+ipcMain.handle('widget-count', () => widgetWins.size);
+// the widget's own Preset and On top buttons
+ipcMain.handle('widget-set', (e, change) => {
+  const w = winOf(e), cfg = w && widgetOf(w);
+  if (!cfg || !change) return null;
+  if (Number.isInteger(change.preset)) { cfg.preset = change.preset; saveWidgets(); }
+  if (typeof change.top === 'boolean') setWidgetTop(w, cfg, change.top);
+  return cfg;
+});
+// listening to the computer's sound needs a click on the page first; a widget starts by itself, so it's allowed from here
+ipcMain.handle('widget-listen', (e) => { if (winOf(e) && widgetOf(winOf(e))) e.sender.executeJavaScript('window.__vzListen && window.__vzListen()', true).catch(() => {}); });
+
+ipcMain.handle('settings', (e) => { const w = winOf(e); return { ...settings, widget: (w && widgetOf(w)) || null }; });
 // Ctrl+R (Dylan's own copy): close and reopen the app, back on the page it was on. Only works when a file called
 // vizualize-restart.on sits next to VIZUALIZE.exe (or when running from the source folder)
 const restartOn = () => { try { return !app.isPackaged || fs.existsSync(path.join(path.dirname(process.execPath), 'vizualize-restart.on')); } catch { return false; } };
-const resumeTo = (process.argv.find((a) => a.startsWith('--resume=')) || '').slice('--resume='.length);
+let resumeTo = (process.argv.find((a) => a.startsWith('--resume=')) || '').slice('--resume='.length);
 ipcMain.handle('restart-info', () => ({ on: restartOn(), resume: resumeTo }));
 ipcMain.handle('restart', (_e, page) => {
   if (!restartOn()) return;
@@ -361,6 +500,7 @@ ipcMain.handle('restart', (_e, page) => {
   const b = win.getNormalBounds();
   args.push('--resume-win=' + (win.isFullScreen() ? 'full' : win.isMaximized() ? 'max' : 'win') + ',' + [b.x, b.y, b.width, b.height].join(','));
   log('restarting (Ctrl+R) back to ' + page);
+  quitting = true; // the widgets stay in the settings and come back
   app.relaunch({ args });
   app.exit(0);
 });
@@ -372,7 +512,7 @@ ipcMain.handle('set-apps', (_e, apps) => { settings.apps = apps; saveSettings();
 // copying and pasting presets as text (Settings on the starting page)
 ipcMain.handle('copy-text', (_e, t) => { clipboard.writeText(String(t || '')); return true; });
 ipcMain.handle('paste-text', () => clipboard.readText());
-ipcMain.handle('set-layout', (_e, layout) => { settings.layout = layout; saveSettings(); return true; });
+ipcMain.handle('set-layout', (_e, layout) => { settings.layout = layout; saveSettings(); for (const w of widgetWins.values()) if (!w.isDestroyed()) w.webContents.send('layout', layout); return true; });
 ipcMain.handle('find-visuals', async (_e, track) => { try { return await yt.findVisuals(track); } catch (e) { console.error(e); return []; } });
 ipcMain.handle('song-meta', async (_e, track) => {
   const meta = await extras.songMeta(track);
@@ -382,11 +522,12 @@ ipcMain.handle('song-meta', async (_e, track) => {
 });
 ipcMain.handle('lyrics', (_e, track) => extras.lyrics(track));
 ipcMain.handle('translate', (_e, texts) => extras.translate(Array.isArray(texts) ? texts.map(String) : []));
-ipcMain.handle('ink', (_e, on) => { if (on) startInk(); else stopInk(); });
+ipcMain.handle('ink', (e, on) => { const w = winOf(e); if (!w) return; if (on) startInk(w); else stopInk(w); });
 ipcMain.handle('log', (_e, msg) => log('[screen] ' + msg));
 // is the mouse over the window? (the drag handle doesn't send mouse events, so the page can't tell on its own)
-ipcMain.handle('cursor-in', () => {
-  if (!win || win.isDestroyed()) return false;
+ipcMain.handle('cursor-in', (e) => {
+  const win = winOf(e);
+  if (!win) return false;
   const c = screen.getCursorScreenPoint(), b = win.getBounds();
   return c.x >= b.x && c.x < b.x + b.width && c.y >= b.y && c.y < b.y + b.height;
 });
@@ -414,12 +555,14 @@ ipcMain.handle('pull-end', () => { clearInterval(followTimer); followTimer = nul
 // dragging from anywhere on the visual page moves the window: it follows the mouse until the button is let go
 let moveTimer = null;
 let snapped = null; // the window's size before it was snapped to half or a quarter of the screen
-ipcMain.handle('move-start', () => {
+ipcMain.handle('move-start', (e) => {
+  const win = winOf(e);
+  const widget = !!win && !!widgetOf(win);
   if (!win || win.isDestroyed() || win.isFullScreen()) return;
   let b = win.getBounds();
   const c = screen.getCursorScreenPoint();
   // a snapped window goes back to its own size as you drag it away, staying under the mouse
-  if (snapped) {
+  if (snapped && !widget) {
     const fx = (c.x - b.x) / b.width;
     b = { x: Math.round(c.x - fx * snapped.width), y: c.y - 10, width: snapped.width, height: snapped.height };
     snapped = null;
@@ -436,10 +579,10 @@ ipcMain.handle('move-start', () => {
 });
 // letting go at the edge of the screen snaps like Windows: top = full screen, left / right = half,
 // a corner = a quarter
-ipcMain.handle('move-end', () => {
+ipcMain.handle('move-end', (e) => {
   const was = !!moveTimer;
   clearInterval(moveTimer); moveTimer = null;
-  if (!was || !win || win.isDestroyed()) return;
+  if (!was || !win || win.isDestroyed() || winOf(e) !== win) return; // widgets stay where they're let go
   const c = screen.getCursorScreenPoint();
   const d = screen.getDisplayNearestPoint(c);
   const B = d.bounds, A = d.workArea, E = 3, CORNER = 40;
@@ -514,9 +657,9 @@ ipcMain.handle('youtube-signin', () => new Promise((resolve) => {
   signinWin.loadURL('https://accounts.google.com/ServiceLogin?service=youtube&continue=' + encodeURIComponent('https://www.youtube.com/'));
 }));
 
-ipcMain.handle('win', (_e, action) => {
-  if (!win) return null;
-  if (action === 'quit') app.quit();
+ipcMain.handle('win', (e, action) => {
+  if (!win || winOf(e) !== win) return null;
+  if (action === 'quit') { if (widgetWins.size) hideMain(); else app.quit(); }
   else if (action === 'minimize') win.minimize();
   // maximize fills the whole screen, over the Windows taskbar / Mac menu bar and dock
   else if (action === 'maximize-toggle') win.setFullScreen(!win.isFullScreen());
@@ -529,12 +672,14 @@ ipcMain.handle('win', (_e, action) => {
 });
 
 app.on('second-instance', () => {
-  if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+  showMain();
 });
 
 app.whenReady().then(async () => {
   loadSettings();
   await createWindow();
+  for (const cfg of settings.widgets || []) openWidget(cfg);
+  app.on('activate', showMain); // Mac: clicking the Dock icon brings the app's window back
   startWatcher();
   startMediaCtl();
 });

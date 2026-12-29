@@ -36,8 +36,9 @@ jobs:
           name: windows
           path: VIZUALIZE-windows.zip
 
+  # built on Linux too: GitHub's own Mac machines are often full, and the build waited for hours or was cancelled
   mac:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,15 +49,22 @@ jobs:
       - run: npm run package:mac
       # not from an Apple developer account, so it's signed "ad hoc": enough for a Mac to run it after
       # Open Anyway (Apple silicon Macs won't run an app with no signature at all)
+      - name: Get the signing tool
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download 'apple-codesign/0.29.0' -R indygreg/apple-platform-rs -p '*x86_64-unknown-linux-musl.tar.gz' -O /tmp/sign.tar.gz
+          mkdir -p /tmp/sign && tar xzf /tmp/sign.tar.gz -C /tmp/sign --strip-components=1
       - name: Sign and zip the apps
         run: |
           for arch in arm64 x64; do
             app="dist/VIZUALIZE-darwin-$arch/VIZUALIZE.app"
-            codesign --force --deep --sign - "$app"
-            codesign --verify --deep "$app"
+            /tmp/sign/rcodesign sign "$app"
+            test -f "$app/Contents/_CodeSignature/CodeResources"
+            /tmp/sign/rcodesign print-signature-info "$app/Contents/MacOS/VIZUALIZE" | grep -m3 -i "identifier\|flags\|adhoc"
           done
-          ditto -c -k --sequesterRsrc --keepParent dist/VIZUALIZE-darwin-arm64/VIZUALIZE.app VIZUALIZE-mac-apple-silicon.zip
-          ditto -c -k --sequesterRsrc --keepParent dist/VIZUALIZE-darwin-x64/VIZUALIZE.app VIZUALIZE-mac-intel.zip
+          (cd dist/VIZUALIZE-darwin-arm64 && zip -qry -9 ../../VIZUALIZE-mac-apple-silicon.zip VIZUALIZE.app)
+          (cd dist/VIZUALIZE-darwin-x64 && zip -qry -9 ../../VIZUALIZE-mac-intel.zip VIZUALIZE.app)
       - uses: actions/upload-artifact@v4
         with:
           name: mac

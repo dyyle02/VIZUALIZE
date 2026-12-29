@@ -39,6 +39,14 @@ Get the newest version from [Releases](../../releases/latest). A new build is ma
 - It also asks to record your Mac's sound, for the sound visualizers. Nothing is recorded or saved. Without it (or before macOS 14.2) the visualizers still move, just not to the actual sound.
 - Needs macOS 12 or newer.
 
+## Widgets
+
+A widget is the visual page in its own small window, on your desktop or on top of other windows. On the start page, open **Settings** and click **Add a widget**.
+
+- Drag it to move it, drag its edges to resize it.
+- Right-click it to pick its preset, put it on the desktop or on top, hide the video (just the words and visualizers, straight on the wallpaper), add another, or remove it.
+- Closing VIZUALIZE's own window keeps the widgets going. They come back the next time you open the app.
+
 ## No ads (optional): sign in with YouTube Premium
 
 VIZUALIZE plays videos from YouTube, so without Premium you may see ads. The app hides and skips them as best it can, but with a YouTube Premium account there are none at all.
@@ -72,7 +80,7 @@ To build the Windows app into `dist/`:
 npm run package
 ```
 
-To build the Mac apps (Apple silicon and Intel) into `dist/`, on a Mac:
+To build the Mac apps (Apple silicon and Intel) into `dist/`:
 
 ```
 npm run package:mac
