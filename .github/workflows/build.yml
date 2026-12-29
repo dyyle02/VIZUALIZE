@@ -85,10 +85,10 @@ jobs:
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest VIZUALIZE-windows.zip VIZUALIZE-mac-apple-silicon.zip VIZUALIZE-mac-intel.zip \
             --target "$GITHUB_SHA" \
-            --title "Latest build" \
+            --title "VIZUALIZE for Windows and Mac" \
             --latest \
             --notes "The newest VIZUALIZE, built from the latest code (${GITHUB_SHA::7}).
 
           **Windows:** download **VIZUALIZE-windows.zip**, unzip it, and run \`VIZUALIZE.exe\`. The first time, Windows may say \"Windows protected your PC\": click **More info**, then **Run anyway**.
 
-          **Mac:** download **VIZUALIZE-mac-apple-silicon.zip** (M1 and newer) or **VIZUALIZE-mac-intel.zip** (older Intel Macs), unzip it and drag **VIZUALIZE** into Applications. The first time, macOS says it can't check the app: click **Done**, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. macOS then asks to let VIZUALIZE control Spotify or Music (so it knows the song) and to record sound (for the sound visualizers): allow both. Needs macOS 12 or newer; the sound visualizers listen to your Mac on macOS 14.2 or newer."
+          **Mac:** download **VIZUALIZE-mac-apple-silicon.zip** (M1 and newer) or **VIZUALIZE-mac-intel.zip** (older Intel Macs), unzip it and drag **VIZUALIZE** into Applications. The first time, macOS says it can't check the app: click **Done**, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. macOS then asks to let VIZUALIZE control Spotify or Music (so it knows the song) and to record sound (for the sound visualizers): allow both. Needs macOS 13 or newer; the sound visualizers listen to your Mac on macOS 14.2 or newer."

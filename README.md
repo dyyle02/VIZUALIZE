@@ -4,6 +4,18 @@ Visuals that play along with the music you're listening to.
 
 VIZUALIZE is a Windows and Mac app that watches what's playing on your computer (Spotify and other music apps) and shows matching visuals full screen, in time with the song, with the song info and lyrics laid over the top.
 
+## Download
+
+| Your computer | Download |
+| --- | --- |
+| **Windows** | [**VIZUALIZE for Windows**](https://github.com/dyyle02/VIZUALIZE/releases/latest/download/VIZUALIZE-windows.zip) |
+| **Mac**, M1 or newer | [**VIZUALIZE for Mac (Apple silicon)**](https://github.com/dyyle02/VIZUALIZE/releases/latest/download/VIZUALIZE-mac-apple-silicon.zip) |
+| **Mac**, Intel | [**VIZUALIZE for Mac (Intel)**](https://github.com/dyyle02/VIZUALIZE/releases/latest/download/VIZUALIZE-mac-intel.zip) |
+
+Not sure which Mac you have? Open the Apple menu → **About This Mac**. "Chip: Apple M…" is Apple silicon; "Processor: Intel" is Intel.
+
+These always download the newest version. See [How to open it](#how-to-open-it) for the first time you run it.
+
 ## What it shows
 
 For each song it looks for, in this order:
@@ -27,17 +39,15 @@ Videos are muted and kept in sync with the song. Press **Change visual** to step
 - Text turns black or white depending on the picture behind it
 - Works in a window or full screen; drag from anywhere to move it
 
-## Download
+## How to open it
 
-Get the newest version from [Releases](../../releases/latest). A new build is made automatically every time the code changes.
+**Windows:** unzip the download and run `VIZUALIZE.exe`. The app isn't signed, so the first time Windows may say **"Windows protected your PC"**. Click **More info**, then **Run anyway**.
 
-**Windows:** download **VIZUALIZE-windows.zip**, unzip it, and run `VIZUALIZE.exe`. The app isn't signed, so the first time Windows may say **"Windows protected your PC"**. Click **More info**, then **Run anyway**.
-
-**Mac:** download **VIZUALIZE-mac-apple-silicon.zip** (M1 and newer) or **VIZUALIZE-mac-intel.zip** (older Intel Macs), unzip it, and drag **VIZUALIZE** into Applications.
+**Mac:** unzip the download and drag **VIZUALIZE** into Applications.
 - The app isn't from the App Store, so the first time macOS says it can't check it. Click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
 - macOS asks to let VIZUALIZE control **Spotify** or **Music**: allow it, that's how it knows the song. On a Mac it follows Spotify and Apple Music.
 - It also asks to record your Mac's sound, for the sound visualizers. Nothing is recorded or saved. Without it (or before macOS 14.2) the visualizers still move, just not to the actual sound.
-- Needs macOS 12 or newer.
+- Needs macOS 13 or newer.
 
 ## Widgets
 
@@ -51,11 +61,11 @@ A widget is the visual page in its own small window, on your desktop or on top o
 
 VIZUALIZE plays videos from YouTube, so without Premium you may see ads. The app hides and skips them as best it can, but with a YouTube Premium account there are none at all.
 
-1. On the start page, open the **Media picker**.
+1. On the start page, open **Settings**.
 2. Click **Sign in to YouTube Premium (no ads)**.
 3. Sign in on Google's own sign-in page in the window that opens. It closes by itself once you're signed in.
 
-To sign out, open the Media picker again and click **YouTube signed in (click to sign out)**.
+To sign out, open Settings again and click **YouTube signed in (click to sign out)**.
 
 **Your account and history stay yours:**
 - You sign in on Google's page. VIZUALIZE never sees, saves or sends your password.
