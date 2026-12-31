@@ -420,7 +420,7 @@ function openWidget(cfg) {
     w.setHiddenInMissionControl(true);
   }
   placeWidget(w, cfg);
-  if (cfg.out) { const c = cornerFor(w); if (c) w.setBounds(c); }
+  if (cfg.out) { const c = cornerFor(w); if (c) w.setBounds(c); w.setIgnoreMouseEvents(true); }
   w.on('resized', () => { if (cfg.out) slideTo(w, cornerFor(w)); }); // back into its corner after its size is changed
   watchMouse();
   w.once('ready-to-show', () => { if (!w.isDestroyed()) w.showInactive(); });
@@ -470,46 +470,52 @@ function setWidgetTop(w, cfg, top) {
 }
 // Popped in, a widget stays wherever it's put. Pop out (the top button, or the menu bar) lifts it over other windows and
 // into a corner, where it springs to another corner whenever the mouse comes near, so what was under it can be seen.
-// To get hold of a popped out one, keep after it: the third time in a row it holds still until the mouse leaves it
-const DODGE_NEAR = 36, CHASE_TIME = 3000;
-const dodge = new Map(); // window -> { pushes, caught, away, sliding, to }
-const dodgeOf = (w) => { if (!dodge.has(w)) dodge.set(w, { pushes: [], caught: false, away: 0, sliding: null }); return dodge.get(w); };
+// It can't be caught or clicked while it's out (clicks go through to what's under it): Pop in, from the menu bar or
+// Settings, is how to get back to it
+const DODGE_NEAR = 50, LOOK_AHEAD = 0.14; // px, and seconds: it also moves for a mouse that's about to get there
+const dodge = new Map(); // window -> { sliding, to, vx, vy }
+const dodgeOf = (w) => { if (!dodge.has(w)) dodge.set(w, { sliding: null, vx: 0, vy: 0 }); return dodge.get(w); };
 const hits = (a, b, m = 0) => a.x < b.x + b.width + m && a.x + a.width > b.x - m && a.y < b.y + b.height + m && a.y + a.height > b.y - m;
 // a spring: quick off the mark, a little past the spot, then settles. However far it goes it overshoots about the same
 // (18px, just inside the gap to the screen's edge), so it looks like it bounces off the side
+// Sent somewhere else on the way, it keeps the speed it has and swings round
 function slideTo(w, to) {
   const d = dodgeOf(w), from = w.getBounds(), dist = to ? Math.hypot(to.x - from.x, to.y - from.y) : 0;
+  const vx = d.sliding ? d.vx : 0, vy = d.sliding ? d.vy : 0;
   clearTimeout(d.sliding);
   d.sliding = null;
   if (dist < 1) return;
   d.to = to;
   const over = Math.log(Math.min(0.2, 18 / dist));
-  const zeta = -over / Math.hypot(Math.PI, over), rate = 9.5, damp = zeta * rate / Math.sqrt(1 - zeta * zeta); // rate: how fast it swings
+  const zeta = -over / Math.hypot(Math.PI, over), rate = 12.5, damp = zeta * rate / Math.sqrt(1 - zeta * zeta); // rate: how fast it swings
+  const ax = from.x - to.x, ay = from.y - to.y, bx = (vx + damp * ax) / rate, by = (vy + damp * ay) / rate;
   const t0 = performance.now();
   let landed = false, lx = from.x, ly = from.y;
   const step = () => {
     if (w.isDestroyed()) return;
-    const t = (performance.now() - t0) / 1000;
-    const k = 1 - Math.exp(-damp * t) * (Math.cos(rate * t) + damp / rate * Math.sin(rate * t));
-    const done = Math.exp(-damp * t) * dist < 0.5 || t > 1.5;
-    const x = Math.round(done ? to.x : from.x + (to.x - from.x) * k), y = Math.round(done ? to.y : from.y + (to.y - from.y) * k);
+    const t = (performance.now() - t0) / 1000, e = Math.exp(-damp * t), c = Math.cos(rate * t), s = Math.sin(rate * t);
+    const ox = e * (ax * c + bx * s), oy = e * (ay * c + by * s); // how far from the spot it still is
+    d.vx = e * ((bx * rate - damp * ax) * c - (ax * rate + damp * bx) * s);
+    d.vy = e * ((by * rate - damp * ay) * c - (ay * rate + damp * by) * s);
+    const done = t > 1.5 || e * (dist + Math.hypot(bx, by)) < 0.5;
+    const x = Math.round(done ? to.x : to.x + ox), y = Math.round(done ? to.y : to.y + oy);
     if (x !== lx || y !== ly) { w.setPosition(x, y, false); lx = x; ly = y; }
-    if (!landed && k >= 0.985) { landed = true; w.webContents.send('widget-land', { x: Math.sign(Math.round(to.x - from.x)), y: Math.sign(Math.round(to.y - from.y)) }); }
+    if (!landed && Math.hypot(ox, oy) < dist * 0.015 + 1) { landed = true; w.webContents.send('widget-land', { x: Math.sign(Math.round(to.x - from.x)), y: Math.sign(Math.round(to.y - from.y)) }); }
     d.sliding = done ? null : setTimeout(step, 7);
   };
   d.sliding = setTimeout(step, 0);
 }
 // the closest corner without another popped out widget in it. Moving away from the mouse (with where it is and which way
 // it's going): the closest other corner that isn't back toward where the mouse is coming from
-function cornerFor(w, mouse, going) {
+function cornerFor(w, mouse, going, spot) {
   const b = w.getBounds();
   const far = (r) => Math.hypot(r.x - b.x, r.y - b.y);
   let list = corners(b, screen.getDisplayMatching(b).workArea).sort((p, q) => far(p) - far(q));
-  if (mouse) list = list.filter((r) => far(r) > 60 && !hits({ ...mouse, width: 1, height: 1 }, r, DODGE_NEAR));
+  if (mouse) list = list.filter((r) => Math.hypot(r.x - spot.x, r.y - spot.y) > 60 && !hits({ ...mouse, width: 1, height: 1 }, r, DODGE_NEAR));
   const others = [...widgetWins.values()].filter((x) => x !== w && !x.isDestroyed() && (widgetOf(x) || {}).out).map((x) => (dodgeOf(x).sliding ? dodgeOf(x).to : x.getBounds()));
   const free = list.filter((r) => !others.some((o) => hits(r, o)));
   const speed = going ? Math.hypot(going.x, going.y) : 0;
-  const toward = (r) => speed > 0 && -((r.x - b.x) * going.x + (r.y - b.y) * going.y) / (far(r) * speed) > 0.8;
+  const toward = (r) => speed > 20 && far(r) > 0 && -((r.x - b.x) * going.x + (r.y - b.y) * going.y) / (far(r) * speed) > 0.8;
   return free.find((r) => !toward(r)) || free[0] || list[0] || null;
 }
 let dodgeTimer = null;
@@ -517,38 +523,32 @@ function watchMouse() {
   const any = (settings.widgets || []).some((c) => c.out && widgetWins.has(c.id));
   if (!any) { clearInterval(dodgeTimer); dodgeTimer = null; return; }
   if (dodgeTimer) return;
-  const trail = []; // where the mouse was over the last moment, for which way it's going
+  const trail = []; // where the mouse was over the last moment, for how fast and which way it's going
   dodgeTimer = setInterval(() => {
-    const m = screen.getCursorScreenPoint(), now = Date.now();
-    trail.push(m);
-    if (trail.length > 10) trail.shift();
+    const m = screen.getCursorScreenPoint(), now = performance.now();
+    trail.push({ ...m, t: now });
+    while (trail.length > 2 && now - trail[0].t > 60) trail.shift();
+    const old = trail[0], dt = (now - old.t) / 1000 || 1;
+    const going = { x: (m.x - old.x) / dt, y: (m.y - old.y) / dt }; // px a second
+    // here, and where it'll be in a moment if it keeps going
+    const path = [0, 0.25, 0.5, 0.75, 1].map((k) => ({ x: m.x + going.x * LOOK_AHEAD * k, y: m.y + going.y * LOOK_AHEAD * k, width: 1, height: 1 }));
     for (const cfg of settings.widgets || []) {
       const w = widgetWins.get(cfg.id);
       if (!cfg.out || !w || w.isDestroyed() || !w.isVisible()) continue;
       const d = dodgeOf(w);
-      if (d.sliding || moveWin === w) continue;
-      if (!hits({ ...m, width: 1, height: 1 }, w.getBounds(), DODGE_NEAR)) {
-        if (!d.away) d.away = now;
-        if (now - d.away > 250) d.caught = false;
-        continue;
-      }
-      d.away = 0;
-      if (d.caught) continue;
-      d.pushes = d.pushes.filter((t) => now - t < CHASE_TIME);
-      if (d.pushes.length >= 2) { d.caught = true; d.pushes = []; continue; }
-      const to = cornerFor(w, m, { x: m.x - trail[0].x, y: m.y - trail[0].y });
-      if (to) { d.pushes.push(now); slideTo(w, to); }
+      const spot = d.sliding ? { ...w.getBounds(), x: d.to.x, y: d.to.y } : w.getBounds(); // on its way: the corner it's going to
+      if (!path.some((p) => hits(p, spot, DODGE_NEAR))) continue;
+      const to = cornerFor(w, m, going, spot);
+      if (to) slideTo(w, to);
     }
-  }, 16);
+  }, 8);
 }
 function popWidget(w, cfg, out) {
   if (!!cfg.out === out) return;
   const d = dodgeOf(w);
   if (out) cfg.bounds = d.sliding ? { ...w.getBounds(), x: d.to.x, y: d.to.y } : w.getBounds(); // where it goes back to
   cfg.out = out;
-  d.caught = out; // if the mouse is on it now, hold still until it leaves
-  d.away = 0;
-  d.pushes = [];
+  w.setIgnoreMouseEvents(out);
   placeWidget(w, cfg);
   if (out) slideTo(w, cornerFor(w));
   else { w.setSize(cfg.bounds.width, cfg.bounds.height); slideTo(w, onScreen(cfg.bounds) ? cfg.bounds : cornerFor(w)); }
@@ -609,6 +609,7 @@ function widgetMenu(w, cfg) {
 }
 ipcMain.handle('widget-add', () => { addWidget(); return widgetWins.size; });
 ipcMain.handle('widget-clear', () => { for (const w of [...widgetWins.values()]) w.close(); return 0; });
+ipcMain.handle('widget-pop', () => { popAll(); return openWidgets().some((c) => c.out); });
 ipcMain.handle('widget-count', () => widgetWins.size);
 // the widget's own Preset and On top buttons
 ipcMain.handle('widget-set', (e, change) => {
@@ -744,7 +745,7 @@ ipcMain.handle('move-end', (e) => {
   clearInterval(moveTimer); moveTimer = null; moveWin = null;
   const from = winOf(e);
   if (was && from && widgetOf(from)) {
-    if (widgetOf(from).out) { dodgeOf(from).caught = true; slideTo(from, cornerFor(from)); } // popped out: to the closest corner
+    if (widgetOf(from).out) slideTo(from, cornerFor(from)); // popped out: to the closest corner
     return;
   }
   if (settings.snap || !was || !win || win.isDestroyed() || from !== win) return;

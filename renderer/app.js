@@ -295,6 +295,8 @@
       sn.addEventListener('click', async (e) => { e.stopPropagation(); snapOn = await api.setSnap(!snapOn); renderPicker(); });
       panel.appendChild(sn);
       act('Add a widget', async () => { await api.widgetAdd(); return 'Added'; });
+      // the same as clicking the menu bar item, in case that's hidden (a full menu bar, or the notch)
+      act('Pop widgets out or in', async () => ((await api.widgetPop()) ? 'Popped out' : 'Popped in'));
       act('Remove all widgets', async () => { const n = await api.widgetCount(); await api.widgetClear(); return n ? 'Removed' : 'No widgets to remove'; });
     }
     // a small window: the list moves up (and scrolls if it has to) so all of it can be reached

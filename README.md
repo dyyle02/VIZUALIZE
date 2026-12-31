@@ -57,8 +57,8 @@ A widget is the visual page in its own small window, on your desktop or on top o
 - It starts at the size of a medium Mac widget. Drag it to move it, drag its edges to resize it (right-click → Medium widget size puts it back).
 - The top square is **Pop out**: the widget comes out over your other windows and into a corner of the screen, and springs to another corner when your mouse comes near, so you can see what was under it. **Pop in** puts it back where it was.
 - The VIZUALIZE icon in the Mac's menu bar (on Windows, next to the clock) pops it out and in too. Right-click the icon for more.
-- To grab a popped out widget, keep after it: the third time it holds still. Let go of it anywhere and it goes to the closest corner.
-- Right-click it to pick its preset, put it on the desktop or on top, hide the video (just the words and visualizers, straight on the wallpaper), add another, or remove it.
+- While it's popped out it can't be caught or clicked: clicks go through to what's under it. Pop it in to move it or change it.
+- Popped in, right-click it to pick its preset, put it on the desktop or on top, hide the video (just the words and visualizers, straight on the wallpaper), add another, or remove it.
 - Closing VIZUALIZE's own window keeps the widgets going. They come back the next time you open the app.
 
 ## No ads (optional): sign in with YouTube Premium
