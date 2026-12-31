@@ -223,14 +223,15 @@
   // how each part looks: size, align, font, weight, colour, backdrop, lyrics style
   const LOOKS_FOR = ['title', 'artist', 'album', 'date', 'timeline', 'lyrics'];
   const COLOUR = { Grey: ['#a6a6a6', '#a6a6a6'], Red: ['#ff2a2a', 'rgba(255, 42, 42, 0.75)'] };
-  function styleParts(parts, p, scale, show, W) {
+  // least: the smallest --k each part may have (widgets are small, and words still have to be readable)
+  function styleParts(parts, p, scale, show, W, least) {
     ORDER.forEach((id) => {
       const el = parts[id];
       if (!el) return;
       const on = !!(p.blocks && p.blocks[id]) && show(id);
       el.style.display = on ? '' : 'none';
       const o = opt(p, id);
-      el.style.setProperty('--k', o.size * scale);
+      el.style.setProperty('--k', Math.max(o.size * scale, (least && least[id]) || 0));
       el.classList.remove('a-left', 'a-center', 'a-right');
       el.classList.add('a-' + o.align);
       const c = COLOUR[o.colour];

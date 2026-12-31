@@ -11,7 +11,7 @@
   const query = new URLSearchParams(typeof location === 'object' ? location.search : '');
   const WIDGET = query.has('widget');
   const NO_VIDEO = WIDGET && query.get('video') === '0';
-  if (WIDGET) { body.classList.add('widget'); document.documentElement.classList.toggle('see-through', NO_VIDEO); }
+  if (WIDGET) { body.classList.add('widget'); document.documentElement.classList.toggle('see-through', NO_VIDEO); document.documentElement.classList.toggle('round', query.has('round')); }
 
   // ======================================================================
   // saved settings: which apps to follow, and the four layout presets
@@ -198,7 +198,7 @@
 
   // media picker: only apps playing something right now; all browsers count as one "Browser"
   const BROWSERS = ['chrome', 'edge', 'firefox', 'opera', 'brave'];
-  let snapOn = true;
+  let snapOn = true; // the app's window sticks to the corners, edges and middle of the screen
   function renderPicker() {
     const panel = $('#media-panel');
     if (!startEl.classList.contains('panel-open')) return;
@@ -402,6 +402,29 @@
   }
 
   // which parts show, how they look, and where they sit
+  // in a widget words are never smaller than about 10px, the cover 36px and the media buttons 16px
+  const WIDGET_LEAST = { title: 0.7, artist: 0.77, album: 0.86, date: 0.86, timeline: 0.86, visual: 0.86, lyrics: 0.67, cover: 0.47, mprev: 0.8, mplay: 0.8, mnext: 0.8 };
+  // those sizes can make the lyrics run into the song info beside them: then the lyrics wrap in the room that's left
+  // (and long song info wraps in its own half)
+  function widgetRoom(p, W) {
+    if (!p.blocks.lyrics) return null;
+    const box = (id) => (p.blocks[id] && stageParts[id].style.display !== 'none' ? stageParts[id].getBoundingClientRect() : null);
+    const l = box('lyrics');
+    const info = ['cover', 'title', 'artist', 'album', 'date'].map((id) => [id, box(id)]).filter(([, b]) => b && b.width);
+    if (!l || !info.some(([, b]) => b.left < l.right + 6 && b.right > l.left - 6 && b.top < l.bottom && b.bottom > l.top)) return null;
+    const left = Math.min(...info.map(([, b]) => b.left)), right = Math.max(...info.map(([, b]) => b.right));
+    const align = VZ.opt(p, 'lyrics').align;
+    if (align === 'center') return null; // one above the other: nothing beside it to make room for
+    const opt = { ...p.opt };
+    // the far edge of the song info, no more than just past the middle
+    const edge = align === 'right' ? Math.min(right, W * 0.5) : Math.max(left, W * 0.5);
+    info.forEach(([id, b]) => {
+      const room = align === 'right' ? edge - b.left : b.right - edge;
+      if (id !== 'cover' && b.width > room + 1) opt[id] = { ...opt[id], wrap: 'Fit', fitW: Math.max(40, room) / W };
+    });
+    opt.lyrics = { ...opt.lyrics, wrap: 'Fit', fitW: Math.max(90, align === 'right' ? l.right - edge - 10 : edge - l.left - 10) / W };
+    return { ...p, opt };
+  }
   function applyStage() {
     if (screen !== 'stage') return;
     const p = preset();
@@ -426,9 +449,14 @@
     if (p.filter === 'Black' || p.filter === 'White') setInk(p.filter === 'White');
     const scale = viewScale();
     const W = window.innerWidth, H = window.innerHeight;
-    VZ.styleParts(stageParts, p, scale, shown, W);
+    VZ.styleParts(stageParts, p, scale, shown, W, WIDGET ? WIDGET_LEAST : null);
     measureTitle(p);
     VZ.place(stageParts, VZ.arrange(stageParts, p, W, H, scale, shown).pos);
+    const q = WIDGET ? widgetRoom(p, W) : null;
+    if (q) {
+      VZ.styleParts(stageParts, q, scale, shown, W, WIDGET_LEAST);
+      VZ.place(stageParts, VZ.arrange(stageParts, q, W, H, scale, shown).pos);
+    }
   }
 
   function updatePresetTip() {
@@ -1132,7 +1160,7 @@
   // ---------- edge controls ----------
   $('#c-exit').addEventListener('click', async (e) => {
     e.stopPropagation();
-    if (WIDGET) { useWidget(await api.widgetSet({ snap: !snapped })); return; } // a widget has no Exit: its top button is Snap
+    if (WIDGET) { useWidget(await api.widgetSet({ dodge: !dodging })); return; } // a widget has no Exit: its top button is Move away
     // everything stops where it is, the squares fly home, then the starting page shows
     frozen = true;
     stage.classList.add('frozen');
@@ -1172,12 +1200,12 @@
     $('#c-stick').setAttribute('aria-label', stuck ? 'Unstick' : 'Stick');
   });
   // a widget's own settings: which preset it shows, and whether it's on the desktop or on top of other windows
-  let snapped = false; // sticks to the corners and moves out of the mouse's way
+  let dodging = false; // moves out of the mouse's way
   function useWidget(w) {
     if (!w) return;
-    snapped = !!w.snap;
-    $('#c-exit .tip').textContent = snapped ? 'Unsnap' : 'Snap';
-    $('#c-exit').setAttribute('aria-label', snapped ? 'Unsnap' : 'Snap');
+    dodging = !!w.dodge;
+    $('#c-exit .tip').textContent = dodging ? 'Stay' : 'Move away';
+    $('#c-exit').setAttribute('aria-label', dodging ? 'Stay' : 'Move away');
     layout.preset = Math.min(layout.presets.length - 1, Math.max(0, w.preset | 0));
     stuck = !!w.top;
     const name = stuck ? 'Put on desktop' : 'Put on top';
@@ -1188,7 +1216,7 @@
   if (WIDGET) {
     api.onWidget(useWidget);
     // presets changed on the edit page show in the widgets right away
-    api.onLayout((L) => { const mine = layout.preset; useLayout(L); useWidget({ preset: mine, top: stuck, snap: snapped }); });
+    api.onLayout((L) => { const mine = layout.preset; useLayout(L); useWidget({ preset: mine, top: stuck, dodge: dodging }); });
   }
   $('#c-min').addEventListener('click', (e) => { e.stopPropagation(); api.win('minimize'); });
   // the same buttons in the top row of the start and edit pages
