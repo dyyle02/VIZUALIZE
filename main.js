@@ -414,7 +414,7 @@ function openWidget(cfg) {
   const mac = process.platform === 'darwin';
   const clear = cfg.video === false; // no video: just the words and shapes, straight on the wallpaper
   const w = new BrowserWindow({
-    ...cfg.bounds, minWidth: 200, minHeight: 113, frame: false, show: false, title: 'VIZUALIZE widget',
+    ...cfg.bounds, minWidth: 120, minHeight: 113, frame: false, show: false, title: 'VIZUALIZE widget',
     // on a Mac the page draws the corners itself, as round as the Mac's own widgets (a window's are less round)
     transparent: clear || mac, backgroundColor: clear || mac ? '#00000000' : '#000000', hasShadow: false, roundedCorners: !mac,
     skipTaskbar: true, fullscreenable: false, maximizable: false, minimizable: false, acceptFirstMouse: true,
@@ -475,10 +475,10 @@ function setWidgetTop(w, cfg, top) {
   w.webContents.send('widget', cfg);
 }
 // Popped in, a widget stays wherever it's put. Pop out (the top button, or the menu bar) lifts it over other windows and
-// into a corner, where it springs to another corner whenever the mouse comes near, so what was under it can be seen.
+// into a corner, where it springs to another corner whenever the mouse touches it, so what was under it can be seen.
 // It can't be caught or clicked while it's out (clicks go through to what's under it): Pop in, from the menu bar or
 // Settings, is how to get back to it
-const DODGE_NEAR = 50, LOOK_AHEAD = 0.14; // px, and seconds: it also moves for a mouse that's about to get there
+const DODGE_NEAR = 0; // px: it moves as soon as the mouse touches it
 const dodge = new Map(); // window -> { sliding, to, vx, vy }
 const dodgeOf = (w) => { if (!dodge.has(w)) dodge.set(w, { sliding: null, vx: 0, vy: 0 }); return dodge.get(w); };
 const hits = (a, b, m = 0) => a.x < b.x + b.width + m && a.x + a.width > b.x - m && a.y < b.y + b.height + m && a.y + a.height > b.y - m;
@@ -536,19 +536,39 @@ function watchMouse() {
     while (trail.length > 2 && now - trail[0].t > 60) trail.shift();
     const old = trail[0], dt = (now - old.t) / 1000 || 1;
     const going = { x: (m.x - old.x) / dt, y: (m.y - old.y) / dt }; // px a second
-    // here, and where it'll be in a moment if it keeps going
-    const path = [0, 0.25, 0.5, 0.75, 1].map((k) => ({ x: m.x + going.x * LOOK_AHEAD * k, y: m.y + going.y * LOOK_AHEAD * k, width: 1, height: 1 }));
     for (const cfg of settings.widgets || []) {
       const w = widgetWins.get(cfg.id);
       if (!cfg.out || !w || w.isDestroyed() || !w.isVisible()) continue;
       const d = dodgeOf(w);
       const spot = d.sliding ? { ...w.getBounds(), x: d.to.x, y: d.to.y } : w.getBounds(); // on its way: the corner it's going to
-      if (!path.some((p) => hits(p, spot, DODGE_NEAR))) continue;
+      if (!hits({ x: m.x, y: m.y, width: 1, height: 1 }, spot, DODGE_NEAR)) continue;
       const to = cornerFor(w, m, going, spot);
       if (to) slideTo(w, to);
     }
   }, 8);
 }
+// a new size, keeping hold of the corner of the widget that's closest to a corner of the screen
+function sizeWidget(w, cfg, size) {
+  const side = (r) => {
+    const a = screen.getDisplayMatching(r).workArea;
+    return { right: r.x + r.width / 2 > a.x + a.width / 2, low: r.y + r.height / 2 > a.y + a.height / 2 };
+  };
+  // held by the same corner until it's dragged somewhere else, so going through the sizes brings it back to the same place
+  cfg.grip = cfg.grip || side(cfg.out ? cfg.bounds : w.getBounds());
+  const grow = (r, { right, low }) => {
+    return { ...size, x: right ? r.x + r.width - size.width : r.x, y: low ? r.y + r.height - size.height : r.y };
+  };
+  const now = grow(w.getBounds(), cfg.out ? side(w.getBounds()) : cfg.grip);
+  if (cfg.out) cfg.bounds = grow(cfg.bounds, cfg.grip); else cfg.bounds = now;
+  w.setBounds(now);
+  if (cfg.out) slideTo(w, cornerFor(w));
+  saveWidgets();
+}
+const sizeItems = (list) => Object.entries(WIDGET_SIZES).map(([name, size]) => ({
+  label: name, type: 'radio', enabled: list.length > 0,
+  checked: list.length > 0 && list.every((c) => c.bounds && c.bounds.width === size.width && c.bounds.height === size.height),
+  click: () => list.forEach((c) => { const w = widgetWins.get(c.id); if (w && !w.isDestroyed()) sizeWidget(w, c, size); }),
+}));
 function popWidget(w, cfg, out) {
   if (!!cfg.out === out) return;
   const d = dodgeOf(w);
@@ -583,6 +603,9 @@ function makeTray() {
     tray.on('click', popAll);
     tray.on('right-click', () => tray.popUpContextMenu(Menu.buildFromTemplate([
       { label: trayTip(), click: popAll },
+      { type: 'separator' },
+      ...sizeItems(openWidgets()),
+      { type: 'separator' },
       { label: 'Add a widget', click: () => addWidget() },
       { type: 'separator' },
       { label: 'Open VIZUALIZE', click: showMain },
@@ -603,7 +626,8 @@ function widgetMenu(w, cfg) {
       click: () => { cfg.preset = i; saveWidgets(); w.webContents.send('widget', cfg); },
     })),
     { type: 'separator' },
-    { label: 'Medium widget size', click: () => { const b = w.getBounds(); w.setBounds({ x: b.x, y: b.y, ...WIDGET_SIZE }); if (cfg.out) slideTo(w, cornerFor(w)); } },
+    ...sizeItems([cfg]),
+    { type: 'separator' },
     { label: 'Show video', type: 'checkbox', checked: cfg.video !== false, click: () => setWidgetVideo(cfg, cfg.video === false) },
     { type: 'separator' },
     { label: 'Add another widget', click: () => addWidget(cfg) },
@@ -698,7 +722,9 @@ ipcMain.handle('pull-end', () => { clearInterval(followTimer); followTimer = nul
 // a popped out widget lives in the corners of the screen: dragged near one it jumps to it, and let go anywhere else it
 // slides to the closest one that's free
 const SNAP_NEAR = 50;
-const WIDGET_SIZE = { width: 344, height: 164 }; // a medium widget on a Mac: two small ones (164) and the 16px between them
+// the Mac's own widget sizes: small is 164, and the others are two small ones with the 16px between them
+const WIDGET_SIZES = { Small: { width: 164, height: 164 }, Medium: { width: 344, height: 164 }, Large: { width: 344, height: 344 } };
+const WIDGET_SIZE = WIDGET_SIZES.Medium; // a new one
 const WIDGET_PAD = 20; // widgets keep this far from the screen's edges, like the Mac's own
 const corners = (r, area) => {
   const A = { x: area.x + WIDGET_PAD, y: area.y + WIDGET_PAD, r: area.x + area.width - WIDGET_PAD, b: area.y + area.height - WIDGET_PAD };
@@ -723,6 +749,7 @@ let snapped = null; // the window's size before it was snapped to half or a quar
 ipcMain.handle('move-start', (e) => {
   const win = winOf(e);
   const widget = win && widgetOf(win);
+  if (widget) delete widget.grip;
   if (!win || win.isDestroyed() || win.isFullScreen()) return;
   let b = win.getBounds();
   const c = screen.getCursorScreenPoint();

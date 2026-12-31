@@ -585,3 +585,5 @@ body.widget.popped #c-stick { display: none; } /* popped out it's always on top 
 /* a widget is small: finer, fainter grain */
 body.widget #grain { background-size: 150px; }
 body.widget #stage.grain.has-visual #grain { opacity: 0.6; }
+/* a small widget: only the name of the button the mouse is on, there's no room for all of them */
+@media (max-width: 240px) { body.widget .ctl:not(:hover) .tip { opacity: 0 !important; } }

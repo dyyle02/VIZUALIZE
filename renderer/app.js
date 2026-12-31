@@ -408,7 +408,7 @@
   const WIDGET_LEAST = { title: 0.7, artist: 0.77, album: 0.86, date: 0.86, timeline: 0.86, visual: 0.86, lyrics: 0.67, cover: 0.47, mprev: 0.8, mplay: 0.8, mnext: 0.8 };
   // those sizes can make the lyrics run into the song info beside them: then the lyrics wrap in the room that's left
   // (and long song info wraps in its own half)
-  function widgetRoom(p, W) {
+  function widgetRoom(p, W, H) {
     if (!p.blocks.lyrics) return null;
     const box = (id) => (p.blocks[id] && stageParts[id].style.display !== 'none' ? stageParts[id].getBoundingClientRect() : null);
     const l = box('lyrics');
@@ -418,6 +418,19 @@
     const align = VZ.opt(p, 'lyrics').align;
     if (align === 'center') return null; // one above the other: nothing beside it to make room for
     const opt = { ...p.opt };
+    // a small widget has no room side by side: the song info goes to the top, the lyrics under it
+    if (W < 240) {
+      const blocks = { ...p.blocks };
+      const root = info.map(([id]) => id).find((id) => !blocks[id].rel);
+      if (!root) return null;
+      const top = Math.min(...info.map(([, b]) => b.top)), me = stageParts[root].getBoundingClientRect();
+      const x = p.blocks.cover && p.blocks.cover.rel ? 40 : 20;
+      blocks[root] = { u: x / W, v: (16 + Math.max(0, me.top - top)) / H };
+      blocks.lyrics = { u: (align === 'right' ? W - 36 : 16) / W, v: (H - 36) / H };
+      info.forEach(([id, b]) => { if (id !== 'cover' && b.width > W - 76) opt[id] = { ...opt[id], wrap: 'Fit', fitW: (W - 76) / W }; });
+      opt.lyrics = { ...opt.lyrics, valign: 'bottom', wrap: 'Fit', fitW: (W - 32) / W };
+      return { ...p, blocks, opt };
+    }
     // the far edge of the song info, no more than just past the middle
     const edge = align === 'right' ? Math.min(right, W * 0.5) : Math.max(left, W * 0.5);
     info.forEach(([id, b]) => {
@@ -454,7 +467,7 @@
     VZ.styleParts(stageParts, p, scale, shown, W, WIDGET ? WIDGET_LEAST : null);
     measureTitle(p);
     VZ.place(stageParts, VZ.arrange(stageParts, p, W, H, scale, shown).pos);
-    const q = WIDGET ? widgetRoom(p, W) : null;
+    const q = WIDGET ? widgetRoom(p, W, H) : null;
     if (q) {
       VZ.styleParts(stageParts, q, scale, shown, W, WIDGET_LEAST);
       VZ.place(stageParts, VZ.arrange(stageParts, q, W, H, scale, shown).pos);
