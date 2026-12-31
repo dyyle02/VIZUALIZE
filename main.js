@@ -382,9 +382,16 @@ function showMain() {
 // They're saved in settings.widgets and come back when the app opens. Right-click one for its menu
 const saveWidgets = () => { clearTimeout(saveWidgets.t); saveWidgets.t = setTimeout(saveSettings, 400); };
 function placeWidget(w, cfg) {
-  if (cfg.top || cfg.out) w.setAlwaysOnTop(true, 'floating');
+  const mac = process.platform === 'darwin';
+  if (mac) w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: !!cfg.out, skipTransformProcessType: true });
+  if (cfg.out) {
+    // popped out: over everything, the Dock too. Off first, so it takes even coming from under the other windows
+    w.setAlwaysOnTop(false);
+    w.setAlwaysOnTop(true, 'status');
+    w.moveTop();
+  } else if (cfg.top) w.setAlwaysOnTop(true, 'floating');
   // Mac: one level under normal windows, still above the desktop's icons, so it can be clicked and moved
-  else if (process.platform === 'darwin') w.setAlwaysOnTop(true, 'normal', -1);
+  else if (mac) w.setAlwaysOnTop(true, 'normal', -1);
   // Windows has no such level: an ordinary window that other windows can cover
   else w.setAlwaysOnTop(false);
 }
@@ -416,7 +423,6 @@ function openWidget(cfg) {
   widgetWins.set(cfg.id, w);
   setUpPage(w);
   if (process.platform === 'darwin') {
-    w.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true });
     w.setHiddenInMissionControl(true);
   }
   placeWidget(w, cfg);

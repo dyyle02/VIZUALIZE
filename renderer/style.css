@@ -66,13 +66,11 @@ body.screen-start #start, body.screen-stage #stage, body.screen-edit #edit { dis
 #visual { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity 0.6s ease; }
 #stage.has-visual #visual { opacity: 1; }
 #stage.bw #visual { filter: grayscale(1) contrast(1.6) brightness(0.92); }
-/* Grain: colour grade from Dylan's photos, the "coarse" grain he picked made a bit smaller, dark edges. Nothing blurred */
+/* Grain: colour grade from Dylan's photos, the "coarse" grain he picked made a bit smaller. Nothing blurred */
 #stage.grain #visual { filter: url(#film-grade) saturate(0.95) contrast(1.08); }
 #stage.grain.bw #visual { filter: url(#film-grade) grayscale(1) contrast(1.6) brightness(0.92); }
 #grain { position: absolute; inset: 0; mix-blend-mode: overlay; opacity: 0; pointer-events: none; }
 #stage.grain.has-visual #grain { opacity: 1; }
-#vignette { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.25) 100%); } /* only a faint darkening at the corners */
-#stage.grain.has-visual #vignette { opacity: 1; }
 /* the video fades in, but hides at once when it changes, so the next YouTube page never shows while it loads */
 #yt-wrap { position: absolute; inset: 0; opacity: 0; transition: none; pointer-events: none; }
 #ytv { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; background: #000; }
@@ -525,7 +523,7 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 /* the Black and White filters: no visuals, just the colour */
 #stage.plain-black, #edit.f-black { background: #000; }
 #stage.plain-white, #edit.f-white { background: #fff; }
-#stage.plain-black #visual, #stage.plain-white #visual, #stage.plain-black #vignette, #stage.plain-white #vignette { opacity: 0 !important; }
+#stage.plain-black #visual, #stage.plain-white #visual { opacity: 0 !important; }
 #edit.f-white .part { --ink: #000; --muted: #3d3d3d; --track: rgba(0,0,0,0.25); }
 /* the edit page on White: the buttons and their names still show */
 #edit.f-white .ctl .sq { outline: 1px solid #000; outline-offset: -1px; }
@@ -577,10 +575,13 @@ body.widget #start, body.widget #edit, body.widget .win-btn, body.widget .handle
 /* without the video: nothing behind the words, so the wallpaper shows */
 html.see-through, html.see-through body { background: transparent !important; }
 html.see-through #stage { background: rgba(0,0,0,0.03) !important; } /* not quite nothing, so a click between the words still lands on the widget */
-html.see-through #visual, html.see-through #vignette, html.see-through #grain, html.see-through #dim, html.see-through #loader, html.see-through #c-change { display: none !important; }
+html.see-through #visual, html.see-through #grain, html.see-through #dim, html.see-through #loader, html.see-through #c-change { display: none !important; }
 #media-panel { overflow-y: auto; scrollbar-width: none; }
 /* on a Mac: corners like the Mac's own widgets */
 html.round, html.round body { background: transparent; }
 html.round #stage { background: #000; border-radius: 22px; overflow: hidden; clip-path: inset(0 round 22px); }
 body.widget .part.boxed .title-box, body.widget .part.boxed .title-track { font-size: 0; } /* long titles in a widget: the lines close together */
 body.widget.popped #c-stick { display: none; } /* popped out it's always on top */
+/* a widget is small: finer, fainter grain */
+body.widget #grain { background-size: 150px; }
+body.widget #stage.grain.has-visual #grain { opacity: 0.6; }
