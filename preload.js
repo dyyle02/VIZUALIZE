@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('storm', {
   onWidget: (cb) => ipcRenderer.on('widget', (_e, w) => cb(w)),
   onLayout: (cb) => ipcRenderer.on('layout', (_e, l) => cb(l)),
   setSnap: (on) => ipcRenderer.invoke('set-snap', on),
+  onWidgetLand: (cb) => ipcRenderer.on('widget-land', (_e, d) => cb(d)),
   widgetAdd: () => ipcRenderer.invoke('widget-add'),
   widgetClear: () => ipcRenderer.invoke('widget-clear'),
   widgetCount: () => ipcRenderer.invoke('widget-count'),

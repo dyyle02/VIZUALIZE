@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, session, webFrameMain, desktopCapturer, screen, net, clipboard, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, session, webFrameMain, desktopCapturer, screen, net, clipboard, Menu, Tray, nativeImage } = require('electron');
 
 // every lookup (YouTube search, covers, lyrics, translation, ad lists) goes through Chrome's network stack,
 // which copes with the computer sleeping and with Windows proxy settings; Node's own fetch can get stuck
@@ -218,7 +218,7 @@ function startInk(w) {
   stopInk(w);
   inkTimers.set(w, setInterval(async () => {
     if (w.isDestroyed()) return stopInk(w);
-    if (w.isMinimized() || !w.isVisible()) return;
+    if (w.isMinimized() || !w.isVisible() || (dodge.has(w) && dodge.get(w).sliding)) return; // not mid-slide: it would stutter
     try {
       const img = await w.webContents.capturePage();
       const small = img.resize({ width: 32, height: 18, quality: 'good' });
@@ -382,21 +382,23 @@ function showMain() {
 // They're saved in settings.widgets and come back when the app opens. Right-click one for its menu
 const saveWidgets = () => { clearTimeout(saveWidgets.t); saveWidgets.t = setTimeout(saveSettings, 400); };
 function placeWidget(w, cfg) {
-  if (cfg.top) w.setAlwaysOnTop(true, 'floating');
+  if (cfg.top || cfg.out) w.setAlwaysOnTop(true, 'floating');
   // Mac: one level under normal windows, still above the desktop's icons, so it can be clicked and moved
   else if (process.platform === 'darwin') w.setAlwaysOnTop(true, 'normal', -1);
   // Windows has no such level: an ordinary window that other windows can cover
   else w.setAlwaysOnTop(false);
 }
+const onScreen = (b) => !!b && screen.getAllDisplays().map((d) => d.workArea).some((a) => b.x < a.x + a.width - 40 && b.x + b.width > a.x + 40 && b.y < a.y + a.height - 40 && b.y + 20 > a.y);
 function openWidget(cfg) {
-  const area = screen.getAllDisplays().map((d) => d.workArea);
-  const b = cfg.bounds;
-  if (!b || !area.some((a) => b.x < a.x + a.width - 40 && b.x + b.width > a.x + 40 && b.y < a.y + a.height - 40 && b.y + 20 > a.y)) {
+  if (!onScreen(cfg.bounds)) {
     const a = screen.getPrimaryDisplay().workArea;
-    cfg.bounds = { ...WIDGET_SIZE, x: a.x + a.width - WIDGET_SIZE.width - WIDGET_PAD, y: a.y + WIDGET_PAD }; // top right, or the next free corner
+    const n = widgetWins.size; // top right, the next ones under it
+    cfg.bounds = { ...WIDGET_SIZE, x: a.x + a.width - WIDGET_SIZE.width - WIDGET_PAD, y: a.y + WIDGET_PAD + (n % 4) * (WIDGET_SIZE.height + 16) };
     cfg.medium = true;
   }
-  if (cfg.snap) { cfg.dodge = true; delete cfg.snap; } // the button used to be called Snap
+  if (cfg.snap || cfg.dodge) cfg.out = true; // what the top button was before Pop out
+  delete cfg.snap;
+  delete cfg.dodge;
   if (!cfg.medium) { // made before widgets were this size
     cfg.bounds = { ...WIDGET_SIZE, x: cfg.bounds.x + cfg.bounds.width - WIDGET_SIZE.width, y: cfg.bounds.y };
     cfg.medium = true;
@@ -418,16 +420,16 @@ function openWidget(cfg) {
     w.setHiddenInMissionControl(true);
   }
   placeWidget(w, cfg);
-  if (!moveWin) { const c = cornerFor(w); if (c) w.setBounds(c); }
-  w.on('resized', () => slideTo(w, cornerFor(w))); // back into its corner after its size is changed
+  if (cfg.out) { const c = cornerFor(w); if (c) w.setBounds(c); }
+  w.on('resized', () => { if (cfg.out) slideTo(w, cornerFor(w)); }); // back into its corner after its size is changed
   watchMouse();
   w.once('ready-to-show', () => { if (!w.isDestroyed()) w.showInactive(); });
-  const keep = () => { if (!w.isDestroyed()) { cfg.bounds = w.getBounds(); saveWidgets(); } };
+  const keep = () => { if (!w.isDestroyed() && !cfg.out && !dodgeOf(w).sliding) { cfg.bounds = w.getBounds(); saveWidgets(); } }; // popped out: keeps the place it came from
   w.on('move', keep);
   w.on('resize', keep);
   w.on('closed', () => {
     stopInk(w);
-    if (dodge.has(w)) { clearInterval(dodge.get(w).sliding); dodge.delete(w); }
+    if (dodge.has(w)) { clearTimeout(dodge.get(w).sliding); dodge.delete(w); }
     if (widgetWins.get(cfg.id) !== w) return; // being swapped for a new window
     widgetWins.delete(cfg.id);
     if (quitting) return;
@@ -439,15 +441,16 @@ function openWidget(cfg) {
   w.loadURL(`http://127.0.0.1:${port}/?widget=1${mac ? '&round=1' : ''}${clear ? '&video=0' : ''}`);
   return w;
 }
-function addWidget(from) {
+function addWidget(from, out) {
   settings.widgets = settings.widgets || [];
   const cfg = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    preset: from ? from.preset : (settings.layout && settings.layout.preset) || 0, top: from ? from.top : false, dodge: from ? !!from.dodge : false, video: from ? from.video : true, bounds: null,
+    preset: from ? from.preset : (settings.layout && settings.layout.preset) || 0, top: from ? from.top : false, out: false, video: from ? from.video : true, bounds: null,
   };
   settings.widgets.push(cfg);
   saveSettings();
-  openWidget(cfg);
+  const w = openWidget(cfg);
+  if (out) w.once('show', () => popWidget(w, cfg, true));
   log('widget added');
 }
 // see-through or not can only be chosen when a window is made, so switching the video makes the window again in the same place
@@ -465,34 +468,45 @@ function setWidgetTop(w, cfg, top) {
   saveWidgets();
   w.webContents.send('widget', cfg);
 }
-// Move away (the top button): the widget slides to the next corner when the mouse comes near, so what was under it can be
-// seen. To get hold of it, go straight after it: it only moves once, then holds still until the mouse has left it alone
-// for a moment
-const DODGE_NEAR = 30, CATCH_TIME = 2500;
-const dodge = new Map(); // window -> { pushed, caught, away, sliding }
-const dodgeOf = (w) => { if (!dodge.has(w)) dodge.set(w, { pushed: 0, caught: false, away: 0, sliding: null }); return dodge.get(w); };
+// Popped in, a widget stays wherever it's put. Pop out (the top button, or the menu bar) lifts it over other windows and
+// into a corner, where it springs to another corner whenever the mouse comes near, so what was under it can be seen.
+// To get hold of a popped out one, keep after it: the third time in a row it holds still until the mouse leaves it
+const DODGE_NEAR = 36, CHASE_TIME = 3000;
+const dodge = new Map(); // window -> { pushes, caught, away, sliding, to }
+const dodgeOf = (w) => { if (!dodge.has(w)) dodge.set(w, { pushes: [], caught: false, away: 0, sliding: null }); return dodge.get(w); };
 const hits = (a, b, m = 0) => a.x < b.x + b.width + m && a.x + a.width > b.x - m && a.y < b.y + b.height + m && a.y + a.height > b.y - m;
+// a spring: quick off the mark, a little past the spot, then settles. However far it goes it overshoots about the same
+// (18px, just inside the gap to the screen's edge), so it looks like it bounces off the side
 function slideTo(w, to) {
-  const d = dodgeOf(w), from = w.getBounds(), t0 = Date.now(), T = 220;
-  clearInterval(d.sliding);
+  const d = dodgeOf(w), from = w.getBounds(), dist = to ? Math.hypot(to.x - from.x, to.y - from.y) : 0;
+  clearTimeout(d.sliding);
   d.sliding = null;
-  if (!to || (to.x === from.x && to.y === from.y)) return;
+  if (dist < 1) return;
   d.to = to;
-  d.sliding = setInterval(() => {
-    if (w.isDestroyed()) return clearInterval(d.sliding);
-    const k = Math.min(1, (Date.now() - t0) / T), e = 1 - (1 - k) ** 3;
-    w.setBounds({ x: Math.round(from.x + (to.x - from.x) * e), y: Math.round(from.y + (to.y - from.y) * e), width: from.width, height: from.height });
-    if (k === 1) { clearInterval(d.sliding); d.sliding = null; }
-  }, 12);
+  const over = Math.log(Math.min(0.2, 18 / dist));
+  const zeta = -over / Math.hypot(Math.PI, over), rate = 9.5, damp = zeta * rate / Math.sqrt(1 - zeta * zeta); // rate: how fast it swings
+  const t0 = performance.now();
+  let landed = false, lx = from.x, ly = from.y;
+  const step = () => {
+    if (w.isDestroyed()) return;
+    const t = (performance.now() - t0) / 1000;
+    const k = 1 - Math.exp(-damp * t) * (Math.cos(rate * t) + damp / rate * Math.sin(rate * t));
+    const done = Math.exp(-damp * t) * dist < 0.5 || t > 1.5;
+    const x = Math.round(done ? to.x : from.x + (to.x - from.x) * k), y = Math.round(done ? to.y : from.y + (to.y - from.y) * k);
+    if (x !== lx || y !== ly) { w.setPosition(x, y, false); lx = x; ly = y; }
+    if (!landed && k >= 0.985) { landed = true; w.webContents.send('widget-land', { x: Math.sign(Math.round(to.x - from.x)), y: Math.sign(Math.round(to.y - from.y)) }); }
+    d.sliding = done ? null : setTimeout(step, 7);
+  };
+  d.sliding = setTimeout(step, 0);
 }
-// the closest corner without another widget in it. Moving away from the mouse (with where it is and which way it's
-// going): the closest other corner that isn't back toward where the mouse is coming from
+// the closest corner without another popped out widget in it. Moving away from the mouse (with where it is and which way
+// it's going): the closest other corner that isn't back toward where the mouse is coming from
 function cornerFor(w, mouse, going) {
   const b = w.getBounds();
   const far = (r) => Math.hypot(r.x - b.x, r.y - b.y);
   let list = corners(b, screen.getDisplayMatching(b).workArea).sort((p, q) => far(p) - far(q));
   if (mouse) list = list.filter((r) => far(r) > 60 && !hits({ ...mouse, width: 1, height: 1 }, r, DODGE_NEAR));
-  const others = [...widgetWins.values()].filter((x) => x !== w && !x.isDestroyed()).map((x) => (dodgeOf(x).sliding ? dodgeOf(x).to : x.getBounds()));
+  const others = [...widgetWins.values()].filter((x) => x !== w && !x.isDestroyed() && (widgetOf(x) || {}).out).map((x) => (dodgeOf(x).sliding ? dodgeOf(x).to : x.getBounds()));
   const free = list.filter((r) => !others.some((o) => hits(r, o)));
   const speed = going ? Math.hypot(going.x, going.y) : 0;
   const toward = (r) => speed > 0 && -((r.x - b.x) * going.x + (r.y - b.y) * going.y) / (far(r) * speed) > 0.8;
@@ -500,52 +514,90 @@ function cornerFor(w, mouse, going) {
 }
 let dodgeTimer = null;
 function watchMouse() {
-  const any = (settings.widgets || []).some((c) => c.dodge && widgetWins.has(c.id));
+  const any = (settings.widgets || []).some((c) => c.out && widgetWins.has(c.id));
   if (!any) { clearInterval(dodgeTimer); dodgeTimer = null; return; }
   if (dodgeTimer) return;
   const trail = []; // where the mouse was over the last moment, for which way it's going
   dodgeTimer = setInterval(() => {
     const m = screen.getCursorScreenPoint(), now = Date.now();
     trail.push(m);
-    if (trail.length > 5) trail.shift();
+    if (trail.length > 10) trail.shift();
     for (const cfg of settings.widgets || []) {
       const w = widgetWins.get(cfg.id);
-      if (!cfg.dodge || !w || w.isDestroyed() || !w.isVisible()) continue;
+      if (!cfg.out || !w || w.isDestroyed() || !w.isVisible()) continue;
       const d = dodgeOf(w);
       if (d.sliding || moveWin === w) continue;
       if (!hits({ ...m, width: 1, height: 1 }, w.getBounds(), DODGE_NEAR)) {
         if (!d.away) d.away = now;
-        if (now - d.away > 1000) d.caught = false;
+        if (now - d.away > 250) d.caught = false;
         continue;
       }
       d.away = 0;
       if (d.caught) continue;
-      if (now - d.pushed < CATCH_TIME) { d.caught = true; continue; }
+      d.pushes = d.pushes.filter((t) => now - t < CHASE_TIME);
+      if (d.pushes.length >= 2) { d.caught = true; d.pushes = []; continue; }
       const to = cornerFor(w, m, { x: m.x - trail[0].x, y: m.y - trail[0].y });
-      if (to) { d.pushed = now; slideTo(w, to); }
+      if (to) { d.pushes.push(now); slideTo(w, to); }
     }
-  }, 40);
+  }, 16);
 }
-function setWidgetDodge(w, cfg, on) {
-  cfg.dodge = on;
-  if (on) dodgeOf(w).caught = true; // the mouse is on it now: hold still until it leaves
+function popWidget(w, cfg, out) {
+  if (!!cfg.out === out) return;
+  const d = dodgeOf(w);
+  if (out) cfg.bounds = d.sliding ? { ...w.getBounds(), x: d.to.x, y: d.to.y } : w.getBounds(); // where it goes back to
+  cfg.out = out;
+  d.caught = out; // if the mouse is on it now, hold still until it leaves
+  d.away = 0;
+  d.pushes = [];
+  placeWidget(w, cfg);
+  if (out) slideTo(w, cornerFor(w));
+  else { w.setSize(cfg.bounds.width, cfg.bounds.height); slideTo(w, onScreen(cfg.bounds) ? cfg.bounds : cornerFor(w)); }
   watchMouse();
   saveWidgets();
   w.webContents.send('widget', cfg);
+  if (tray) tray.setToolTip(trayTip());
+}
+// the menu bar item (Windows: next to the clock): a click pops the widgets out, or back in; a right-click has the rest
+let tray = null;
+const openWidgets = () => (settings.widgets || []).filter((c) => widgetWins.has(c.id));
+const trayTip = () => (openWidgets().some((c) => c.out) ? 'Pop the widget in' : 'Pop the widget out');
+function popAll() {
+  const list = openWidgets();
+  if (!list.length) { addWidget(null, true); return; } // none yet: a new one, popped out
+  const out = !list.some((c) => c.out);
+  for (const c of list) popWidget(widgetWins.get(c.id), c, out);
+}
+function makeTray() {
+  try {
+    const mac = process.platform === 'darwin';
+    const img = nativeImage.createFromPath(path.join(__dirname, 'renderer', mac ? 'trayTemplate.png' : 'icon.ico'));
+    if (mac) img.setTemplateImage(true); // black or white to match the menu bar
+    tray = new Tray(img);
+    tray.setToolTip(trayTip());
+    tray.on('click', popAll);
+    tray.on('right-click', () => tray.popUpContextMenu(Menu.buildFromTemplate([
+      { label: trayTip(), click: popAll },
+      { label: 'Add a widget', click: () => addWidget() },
+      { type: 'separator' },
+      { label: 'Open VIZUALIZE', click: showMain },
+      { label: 'Quit VIZUALIZE', click: () => app.quit() },
+    ])));
+  } catch (e) { log('no menu bar item: ' + e.message); }
 }
 function widgetMenu(w, cfg) {
   const many = ((settings.layout && settings.layout.presets) || [0, 0, 0, 0]).length;
   Menu.buildFromTemplate([
-    { label: 'On the desktop', type: 'radio', checked: !cfg.top, click: () => setWidgetTop(w, cfg, false) },
-    { label: 'On top of other windows', type: 'radio', checked: !!cfg.top, click: () => setWidgetTop(w, cfg, true) },
-    { label: 'Move away from the mouse', type: 'checkbox', checked: !!cfg.dodge, click: () => setWidgetDodge(w, cfg, !cfg.dodge) },
+    { label: cfg.out ? 'Pop in' : 'Pop out', click: () => popWidget(w, cfg, !cfg.out) },
+    { type: 'separator' },
+    { label: 'On the desktop', type: 'radio', enabled: !cfg.out, checked: !cfg.top, click: () => setWidgetTop(w, cfg, false) },
+    { label: 'On top of other windows', type: 'radio', enabled: !cfg.out, checked: !!cfg.top, click: () => setWidgetTop(w, cfg, true) },
     { type: 'separator' },
     ...Array.from({ length: many }, (_, i) => ({
       label: 'Preset ' + (i + 1), type: 'radio', checked: cfg.preset === i,
       click: () => { cfg.preset = i; saveWidgets(); w.webContents.send('widget', cfg); },
     })),
     { type: 'separator' },
-    { label: 'Medium widget size', click: () => { const b = w.getBounds(); w.setBounds({ x: b.x, y: b.y, ...WIDGET_SIZE }); slideTo(w, cornerFor(w)); } },
+    { label: 'Medium widget size', click: () => { const b = w.getBounds(); w.setBounds({ x: b.x, y: b.y, ...WIDGET_SIZE }); if (cfg.out) slideTo(w, cornerFor(w)); } },
     { label: 'Show video', type: 'checkbox', checked: cfg.video !== false, click: () => setWidgetVideo(cfg, cfg.video === false) },
     { type: 'separator' },
     { label: 'Add another widget', click: () => addWidget(cfg) },
@@ -564,7 +616,7 @@ ipcMain.handle('widget-set', (e, change) => {
   if (!cfg || !change) return null;
   if (Number.isInteger(change.preset)) { cfg.preset = change.preset; saveWidgets(); }
   if (typeof change.top === 'boolean') setWidgetTop(w, cfg, change.top);
-  if (typeof change.dodge === 'boolean') setWidgetDodge(w, cfg, change.dodge);
+  if (typeof change.out === 'boolean') popWidget(w, cfg, change.out);
   return cfg;
 });
 // listening to the computer's sound needs a click on the page first; a widget starts by itself, so it's allowed from here
@@ -636,8 +688,8 @@ ipcMain.handle('pull-out', () => {
   win.setFullScreen(false);
 });
 ipcMain.handle('pull-end', () => { clearInterval(followTimer); followTimer = null; pullOut = null; });
-// widgets live in the corners of the screen: dragged near one they jump to it, and let go anywhere else they slide to
-// the closest one that's free
+// a popped out widget lives in the corners of the screen: dragged near one it jumps to it, and let go anywhere else it
+// slides to the closest one that's free
 const SNAP_NEAR = 50;
 const WIDGET_SIZE = { width: 344, height: 164 }; // a medium widget on a Mac: two small ones (164) and the 16px between them
 const WIDGET_PAD = 20; // widgets keep this far from the screen's edges, like the Mac's own
@@ -681,7 +733,7 @@ ipcMain.handle('move-start', (e) => {
     const p = screen.getCursorScreenPoint();
     // keep the size exactly (moving alone can creep the size on scaled displays)
     const r = { x: p.x - ox, y: p.y - oy, width: b.width, height: b.height };
-    win.setBounds(widget ? snapSpot(r, p) : settings.snap ? snapWindow(r, p) : r);
+    win.setBounds(widget ? (widget.out ? snapSpot(r, p) : r) : settings.snap ? snapWindow(r, p) : r);
   }, 10);
   moveWin = win;
 });
@@ -691,7 +743,10 @@ ipcMain.handle('move-end', (e) => {
   const was = !!moveTimer;
   clearInterval(moveTimer); moveTimer = null; moveWin = null;
   const from = winOf(e);
-  if (was && from && widgetOf(from)) { slideTo(from, cornerFor(from)); return; } // a widget goes to the closest corner
+  if (was && from && widgetOf(from)) {
+    if (widgetOf(from).out) { dodgeOf(from).caught = true; slideTo(from, cornerFor(from)); } // popped out: to the closest corner
+    return;
+  }
   if (settings.snap || !was || !win || win.isDestroyed() || from !== win) return;
   const c = screen.getCursorScreenPoint();
   const d = screen.getDisplayNearestPoint(c);
@@ -789,6 +844,7 @@ app.whenReady().then(async () => {
   loadSettings();
   await createWindow();
   for (const cfg of settings.widgets || []) openWidget(cfg);
+  makeTray();
   app.on('activate', showMain); // Mac: clicking the Dock icon brings the app's window back
   startWatcher();
   startMediaCtl();

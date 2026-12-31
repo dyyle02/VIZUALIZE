@@ -1160,7 +1160,7 @@
   // ---------- edge controls ----------
   $('#c-exit').addEventListener('click', async (e) => {
     e.stopPropagation();
-    if (WIDGET) { useWidget(await api.widgetSet({ dodge: !dodging })); return; } // a widget has no Exit: its top button is Move away
+    if (WIDGET) { useWidget(await api.widgetSet({ out: !popped })); return; } // a widget has no Exit: its top button is Pop out / Pop in
     // everything stops where it is, the squares fly home, then the starting page shows
     frozen = true;
     stage.classList.add('frozen');
@@ -1200,12 +1200,13 @@
     $('#c-stick').setAttribute('aria-label', stuck ? 'Unstick' : 'Stick');
   });
   // a widget's own settings: which preset it shows, and whether it's on the desktop or on top of other windows
-  let dodging = false; // moves out of the mouse's way
+  let popped = false; // popped out: over other windows, in a corner, out of the mouse's way
   function useWidget(w) {
     if (!w) return;
-    dodging = !!w.dodge;
-    $('#c-exit .tip').textContent = dodging ? 'Stay' : 'Move away';
-    $('#c-exit').setAttribute('aria-label', dodging ? 'Stay' : 'Move away');
+    popped = !!w.out;
+    $('#c-exit .tip').textContent = popped ? 'Pop in' : 'Pop out';
+    $('#c-exit').setAttribute('aria-label', popped ? 'Pop in' : 'Pop out');
+    body.classList.toggle('popped', popped);
     layout.preset = Math.min(layout.presets.length - 1, Math.max(0, w.preset | 0));
     stuck = !!w.top;
     const name = stuck ? 'Put on desktop' : 'Put on top';
@@ -1215,8 +1216,15 @@
   }
   if (WIDGET) {
     api.onWidget(useWidget);
+    // reaching its corner it squashes a little against the side it's going to, and springs back
+    if (query.has('round')) api.onWidgetLand((d) => {
+      const at = (v) => (v > 0 ? '100%' : v < 0 ? '0%' : '50%');
+      stage.style.transformOrigin = at(d.x) + ' ' + at(d.y);
+      const s = (k) => 'scale(' + (d.x ? 1 - k : 1 - k / 6) + ', ' + (d.y ? 1 - k : 1 - k / 6) + ')';
+      stage.animate([{ transform: s(0) }, { transform: s(0.07), offset: 0.25 }, { transform: s(0), offset: 0.55 }, { transform: s(0.02), offset: 0.75 }, { transform: s(0) }], { duration: 420, easing: 'ease-in-out' });
+    });
     // presets changed on the edit page show in the widgets right away
-    api.onLayout((L) => { const mine = layout.preset; useLayout(L); useWidget({ preset: mine, top: stuck, dodge: dodging }); });
+    api.onLayout((L) => { const mine = layout.preset; useLayout(L); useWidget({ preset: mine, top: stuck, out: popped }); });
   }
   $('#c-min').addEventListener('click', (e) => { e.stopPropagation(); api.win('minimize'); });
   // the same buttons in the top row of the start and edit pages

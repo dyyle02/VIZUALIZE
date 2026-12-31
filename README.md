@@ -55,8 +55,9 @@ Videos are muted and kept in sync with the song. Press **Change visual** to step
 A widget is the visual page in its own small window, on your desktop or on top of other windows. On the start page, open **Settings** and click **Add a widget**.
 
 - It starts at the size of a medium Mac widget. Drag it to move it, drag its edges to resize it (right-click → Medium widget size puts it back).
-- It always sits in a corner of the screen: let go of it anywhere and it slides to the closest one.
-- The top square is **Move away**: the widget slides to the next corner when your mouse comes near, so you can see what was under it. Go straight after it and it holds still, so you can use it.
+- The top square is **Pop out**: the widget comes out over your other windows and into a corner of the screen, and springs to another corner when your mouse comes near, so you can see what was under it. **Pop in** puts it back where it was.
+- The VIZUALIZE icon in the Mac's menu bar (on Windows, next to the clock) pops it out and in too. Right-click the icon for more.
+- To grab a popped out widget, keep after it: the third time it holds still. Let go of it anywhere and it goes to the closest corner.
 - Right-click it to pick its preset, put it on the desktop or on top, hide the video (just the words and visualizers, straight on the wallpaper), add another, or remove it.
 - Closing VIZUALIZE's own window keeps the widgets going. They come back the next time you open the app.
 
