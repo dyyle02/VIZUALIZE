@@ -399,7 +399,7 @@ function openWidget(cfg) {
   const clear = cfg.video === false; // no video: just the words and shapes, straight on the wallpaper
   const w = new BrowserWindow({
     ...cfg.bounds, minWidth: 200, minHeight: 113, frame: false, show: false, title: 'VIZUALIZE widget',
-    transparent: clear, backgroundColor: clear ? '#00000000' : '#000000', hasShadow: false, roundedCorners: false,
+    transparent: clear, backgroundColor: clear ? '#00000000' : '#000000', hasShadow: false, roundedCorners: true,
     skipTaskbar: true, fullscreenable: false, maximizable: false, minimizable: false, acceptFirstMouse: true,
     icon: path.join(__dirname, 'renderer', 'icon.ico'), webPreferences: PAGE_PREFS,
   });
@@ -410,12 +410,14 @@ function openWidget(cfg) {
     w.setHiddenInMissionControl(true);
   }
   placeWidget(w, cfg);
+  watchMouse();
   w.once('ready-to-show', () => { if (!w.isDestroyed()) w.showInactive(); });
   const keep = () => { if (!w.isDestroyed()) { cfg.bounds = w.getBounds(); saveWidgets(); } };
   w.on('move', keep);
   w.on('resize', keep);
   w.on('closed', () => {
     stopInk(w);
+    if (dodge.has(w)) { clearInterval(dodge.get(w).sliding); dodge.delete(w); }
     if (widgetWins.get(cfg.id) !== w) return; // being swapped for a new window
     widgetWins.delete(cfg.id);
     if (quitting) return;
@@ -431,7 +433,7 @@ function addWidget(from) {
   settings.widgets = settings.widgets || [];
   const cfg = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    preset: from ? from.preset : (settings.layout && settings.layout.preset) || 0, top: from ? from.top : false, video: from ? from.video : true, bounds: null,
+    preset: from ? from.preset : (settings.layout && settings.layout.preset) || 0, top: from ? from.top : false, snap: from ? !!from.snap : false, video: from ? from.video : true, bounds: null,
   };
   settings.widgets.push(cfg);
   saveSettings();
@@ -453,11 +455,72 @@ function setWidgetTop(w, cfg, top) {
   saveWidgets();
   w.webContents.send('widget', cfg);
 }
+// Snap (the top button): the widget sticks to the corners, and slides to another one when the mouse comes near, so what
+// was under it can be seen. To get hold of it, go straight after it: it only moves once, then holds still until the
+// mouse has left it alone for a moment
+const DODGE_NEAR = 30, CATCH_TIME = 2500;
+const dodge = new Map(); // window -> { pushed, caught, away, sliding }
+const dodgeOf = (w) => { if (!dodge.has(w)) dodge.set(w, { pushed: 0, caught: false, away: 0, sliding: null }); return dodge.get(w); };
+const hits = (a, b, m = 0) => a.x < b.x + b.width + m && a.x + a.width > b.x - m && a.y < b.y + b.height + m && a.y + a.height > b.y - m;
+function slideTo(w, to) {
+  const d = dodgeOf(w), from = w.getBounds(), t0 = Date.now(), T = 220;
+  clearInterval(d.sliding);
+  d.sliding = setInterval(() => {
+    if (w.isDestroyed()) return clearInterval(d.sliding);
+    const k = Math.min(1, (Date.now() - t0) / T), e = 1 - (1 - k) ** 3;
+    w.setBounds({ x: Math.round(from.x + (to.x - from.x) * e), y: Math.round(from.y + (to.y - from.y) * e), width: from.width, height: from.height });
+    if (k === 1) { clearInterval(d.sliding); d.sliding = null; }
+  }, 12);
+}
+// the closest corner; with a mouse position, the closest one that's clear of the mouse (and of the other widgets if it can be)
+function cornerFor(w, mouse) {
+  const b = w.getBounds();
+  const A = inside(screen.getDisplayMatching(b).workArea, WIDGET_PAD);
+  const far = (r) => Math.hypot(r.x - b.x, r.y - b.y);
+  let list = [A.x, A.x + A.width - b.width].flatMap((x) => [A.y, A.y + A.height - b.height].map((y) => ({ ...b, x, y }))).sort((p, q) => far(p) - far(q));
+  if (!mouse) return list[0];
+  list = list.filter((r) => far(r) > 60 && !hits({ ...mouse, width: 1, height: 1 }, r, DODGE_NEAR));
+  const others = [...widgetWins.values()].filter((x) => x !== w && !x.isDestroyed()).map((x) => x.getBounds());
+  return list.find((r) => !others.some((o) => hits(r, o))) || list[0] || null;
+}
+let dodgeTimer = null;
+function watchMouse() {
+  const any = (settings.widgets || []).some((c) => c.snap && widgetWins.has(c.id));
+  if (!any) { clearInterval(dodgeTimer); dodgeTimer = null; return; }
+  if (dodgeTimer) return;
+  dodgeTimer = setInterval(() => {
+    const m = screen.getCursorScreenPoint(), now = Date.now();
+    for (const cfg of settings.widgets || []) {
+      const w = widgetWins.get(cfg.id);
+      if (!cfg.snap || !w || w.isDestroyed() || !w.isVisible()) continue;
+      const d = dodgeOf(w);
+      if (d.sliding || moveWin === w) continue;
+      if (!hits({ ...m, width: 1, height: 1 }, w.getBounds(), DODGE_NEAR)) {
+        if (!d.away) d.away = now;
+        if (now - d.away > 1000) d.caught = false;
+        continue;
+      }
+      d.away = 0;
+      if (d.caught) continue;
+      if (now - d.pushed < CATCH_TIME) { d.caught = true; continue; }
+      const to = cornerFor(w, m);
+      if (to) { d.pushed = now; slideTo(w, to); }
+    }
+  }, 50);
+}
+function setWidgetSnap(w, cfg, on) {
+  cfg.snap = on;
+  if (on) { dodgeOf(w).caught = true; slideTo(w, cornerFor(w)); } // the mouse is on it now: hold still until it leaves
+  watchMouse();
+  saveWidgets();
+  w.webContents.send('widget', cfg);
+}
 function widgetMenu(w, cfg) {
   const many = ((settings.layout && settings.layout.presets) || [0, 0, 0, 0]).length;
   Menu.buildFromTemplate([
     { label: 'On the desktop', type: 'radio', checked: !cfg.top, click: () => setWidgetTop(w, cfg, false) },
     { label: 'On top of other windows', type: 'radio', checked: !!cfg.top, click: () => setWidgetTop(w, cfg, true) },
+    { label: 'Snap to corners, move out of the way', type: 'checkbox', checked: !!cfg.snap, click: () => setWidgetSnap(w, cfg, !cfg.snap) },
     { type: 'separator' },
     ...Array.from({ length: many }, (_, i) => ({
       label: 'Preset ' + (i + 1), type: 'radio', checked: cfg.preset === i,
@@ -482,6 +545,7 @@ ipcMain.handle('widget-set', (e, change) => {
   if (!cfg || !change) return null;
   if (Number.isInteger(change.preset)) { cfg.preset = change.preset; saveWidgets(); }
   if (typeof change.top === 'boolean') setWidgetTop(w, cfg, change.top);
+  if (typeof change.snap === 'boolean') setWidgetSnap(w, cfg, change.snap);
   return cfg;
 });
 // listening to the computer's sound needs a click on the page first; a widget starts by itself, so it's allowed from here
@@ -556,8 +620,10 @@ ipcMain.handle('pull-end', () => { clearInterval(followTimer); followTimer = nul
 // the screen has the same nine spots as the edit page (corners, middles of the edges, centre): a window dragged near
 // one jumps to it, keeping its size, and lets go when it's dragged further (Settings: Snap to corners)
 const SNAP_NEAR = 50;
-function snapSpot(r, c) {
-  const A = screen.getDisplayNearestPoint(c).workArea; // without the taskbar, or the Mac's menu bar and Dock
+const WIDGET_PAD = 20; // widgets keep this far from the screen's edges, like the Mac's own
+const inside = (A, pad) => ({ x: A.x + pad, y: A.y + pad, width: A.width - pad * 2, height: A.height - pad * 2 });
+function snapSpot(r, c, pad = 0) {
+  const A = inside(screen.getDisplayNearestPoint(c).workArea, pad); // without the taskbar, or the Mac's menu bar and Dock
   const near = (v, list) => list.reduce((a, q) => (Math.abs(q - v) < Math.abs(a - v) ? q : a));
   const x = near(r.x, [A.x, A.x + Math.round((A.width - r.width) / 2), A.x + A.width - r.width]);
   const y = near(r.y, [A.y, A.y + Math.round((A.height - r.height) / 2), A.y + A.height - r.height]);
@@ -565,10 +631,11 @@ function snapSpot(r, c) {
 }
 // dragging from anywhere on the visual page moves the window: it follows the mouse until the button is let go
 let moveTimer = null;
+let moveWin = null; // the window being dragged
 let snapped = null; // the window's size before it was snapped to half or a quarter of the screen
 ipcMain.handle('move-start', (e) => {
   const win = winOf(e);
-  const widget = !!win && !!widgetOf(win);
+  const widget = win && widgetOf(win); // a widget snaps by its own Snap button, the app's window by the one in Settings
   if (!win || win.isDestroyed() || win.isFullScreen()) return;
   let b = win.getBounds();
   const c = screen.getCursorScreenPoint();
@@ -586,14 +653,15 @@ ipcMain.handle('move-start', (e) => {
     const p = screen.getCursorScreenPoint();
     // keep the size exactly (moving alone can creep the size on scaled displays)
     const r = { x: p.x - ox, y: p.y - oy, width: b.width, height: b.height };
-    win.setBounds(settings.snap ? snapSpot(r, p) : r);
+    win.setBounds((widget ? widget.snap : settings.snap) ? snapSpot(r, p, widget ? WIDGET_PAD : 0) : r);
   }, 10);
+  moveWin = win;
 });
 // with Snap to corners off, letting go at the edge of the screen snaps like Windows: top = full screen, left / right = half,
 // a corner = a quarter
 ipcMain.handle('move-end', (e) => {
   const was = !!moveTimer;
-  clearInterval(moveTimer); moveTimer = null;
+  clearInterval(moveTimer); moveTimer = null; moveWin = null;
   if (settings.snap || !was || !win || win.isDestroyed() || winOf(e) !== win) return; // widgets stay where they're let go
   const c = screen.getCursorScreenPoint();
   const d = screen.getDisplayNearestPoint(c);

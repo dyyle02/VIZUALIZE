@@ -55,6 +55,7 @@ Videos are muted and kept in sync with the song. Press **Change visual** to step
 A widget is the visual page in its own small window, on your desktop or on top of other windows. On the start page, open **Settings** and click **Add a widget**.
 
 - Drag it to move it, drag its edges to resize it.
+- The top square is **Snap**: the widget sticks to the corners of the screen, and slides to another corner when your mouse comes near, so you can see what was under it. Go straight after it and it holds still, so you can use it.
 - Right-click it to pick its preset, put it on the desktop or on top, hide the video (just the words and visualizers, straight on the wallpaper), add another, or remove it.
 - Closing VIZUALIZE's own window keeps the widgets going. They come back the next time you open the app.
 

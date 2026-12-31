@@ -572,8 +572,8 @@ button:focus, button:focus-visible, :focus-visible { outline: none; }
 #short-panel .swhere { font-size: 10px; line-height: 10px; color: #6b6b6b; white-space: nowrap; }
 #short-panel .sicon { min-height: 20px; }
 #short-panel .skeys { display: flex; gap: 1px; }
-/* widgets: the visual page in its own small window, without Exit and the window buttons */
-body.widget #start, body.widget #edit, body.widget #c-exit, body.widget .win-btn, body.widget .handle-row { display: none !important; }
+/* widgets: the visual page in its own small window, without Exit (its square is Snap) and the window buttons */
+body.widget #start, body.widget #edit, body.widget .win-btn, body.widget .handle-row { display: none !important; }
 /* without the video: nothing behind the words, so the wallpaper shows */
 html.see-through, html.see-through body { background: transparent !important; }
 html.see-through #stage { background: rgba(0,0,0,0.03) !important; } /* not quite nothing, so a click between the words still lands on the widget */

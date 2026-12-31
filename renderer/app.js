@@ -1130,8 +1130,9 @@
   });
 
   // ---------- edge controls ----------
-  $('#c-exit').addEventListener('click', (e) => {
+  $('#c-exit').addEventListener('click', async (e) => {
     e.stopPropagation();
+    if (WIDGET) { useWidget(await api.widgetSet({ snap: !snapped })); return; } // a widget has no Exit: its top button is Snap
     // everything stops where it is, the squares fly home, then the starting page shows
     frozen = true;
     stage.classList.add('frozen');
@@ -1171,8 +1172,12 @@
     $('#c-stick').setAttribute('aria-label', stuck ? 'Unstick' : 'Stick');
   });
   // a widget's own settings: which preset it shows, and whether it's on the desktop or on top of other windows
+  let snapped = false; // sticks to the corners and moves out of the mouse's way
   function useWidget(w) {
     if (!w) return;
+    snapped = !!w.snap;
+    $('#c-exit .tip').textContent = snapped ? 'Unsnap' : 'Snap';
+    $('#c-exit').setAttribute('aria-label', snapped ? 'Unsnap' : 'Snap');
     layout.preset = Math.min(layout.presets.length - 1, Math.max(0, w.preset | 0));
     stuck = !!w.top;
     const name = stuck ? 'Put on desktop' : 'Put on top';
@@ -1183,7 +1188,7 @@
   if (WIDGET) {
     api.onWidget(useWidget);
     // presets changed on the edit page show in the widgets right away
-    api.onLayout((L) => { const mine = layout.preset; useLayout(L); useWidget({ preset: mine, top: stuck }); });
+    api.onLayout((L) => { const mine = layout.preset; useLayout(L); useWidget({ preset: mine, top: stuck, snap: snapped }); });
   }
   $('#c-min').addEventListener('click', (e) => { e.stopPropagation(); api.win('minimize'); });
   // the same buttons in the top row of the start and edit pages
@@ -1792,7 +1797,7 @@
   window.addEventListener('keydown', (e) => {
     if (screen !== 'stage' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || !ARROWS[e.key]) return;
     const b = $(ARROWS[e.key]);
-    if (!b || (WIDGET && e.key === 'ArrowUp')) return; // a widget has no Exit
+    if (!b) return;
     e.preventDefault();
     wake(); // the controls show, so you see which button was pressed
     b.click();
