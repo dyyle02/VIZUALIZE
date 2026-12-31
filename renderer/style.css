@@ -578,3 +578,4 @@ body.widget #start, body.widget #edit, body.widget #c-exit, body.widget .win-btn
 html.see-through, html.see-through body { background: transparent !important; }
 html.see-through #stage { background: rgba(0,0,0,0.03) !important; } /* not quite nothing, so a click between the words still lands on the widget */
 html.see-through #visual, html.see-through #vignette, html.see-through #grain, html.see-through #dim, html.see-through #loader, html.see-through #c-change { display: none !important; }
+#media-panel { overflow-y: auto; scrollbar-width: none; }

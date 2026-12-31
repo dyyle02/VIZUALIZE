@@ -66,7 +66,7 @@ extras.setLogger(log);
 
 // ---------- settings (apps to listen to + layout from Edit) ----------
 const settingsFile = () => path.join(app.getPath('userData'), 'storm-settings.json');
-let settings = { apps: ['spotify'], layout: null };
+let settings = { apps: ['spotify'], layout: null, snap: true };
 function loadSettings() {
   try { settings = { ...settings, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) }; } catch { /* first run */ }
   // the layouts file next to VIZUALIZE.exe wins when it's as new as the settings or newer, so a layouts file
@@ -512,6 +512,7 @@ ipcMain.handle('set-apps', (_e, apps) => { settings.apps = apps; saveSettings();
 // copying and pasting presets as text (Settings on the starting page)
 ipcMain.handle('copy-text', (_e, t) => { clipboard.writeText(String(t || '')); return true; });
 ipcMain.handle('paste-text', () => clipboard.readText());
+ipcMain.handle('set-snap', (_e, on) => { settings.snap = !!on; saveSettings(); return settings.snap; });
 ipcMain.handle('set-layout', (_e, layout) => { settings.layout = layout; saveSettings(); for (const w of widgetWins.values()) if (!w.isDestroyed()) w.webContents.send('layout', layout); return true; });
 ipcMain.handle('find-visuals', async (_e, track) => { try { return await yt.findVisuals(track); } catch (e) { console.error(e); return []; } });
 ipcMain.handle('song-meta', async (_e, track) => {
@@ -552,6 +553,16 @@ ipcMain.handle('pull-out', () => {
   win.setFullScreen(false);
 });
 ipcMain.handle('pull-end', () => { clearInterval(followTimer); followTimer = null; pullOut = null; });
+// the screen has the same nine spots as the edit page (corners, middles of the edges, centre): a window dragged near
+// one jumps to it, keeping its size, and lets go when it's dragged further (Settings: Snap to corners)
+const SNAP_NEAR = 50;
+function snapSpot(r, c) {
+  const A = screen.getDisplayNearestPoint(c).workArea; // without the taskbar, or the Mac's menu bar and Dock
+  const near = (v, list) => list.reduce((a, q) => (Math.abs(q - v) < Math.abs(a - v) ? q : a));
+  const x = near(r.x, [A.x, A.x + Math.round((A.width - r.width) / 2), A.x + A.width - r.width]);
+  const y = near(r.y, [A.y, A.y + Math.round((A.height - r.height) / 2), A.y + A.height - r.height]);
+  return Math.abs(x - r.x) <= SNAP_NEAR && Math.abs(y - r.y) <= SNAP_NEAR ? { ...r, x, y } : r;
+}
 // dragging from anywhere on the visual page moves the window: it follows the mouse until the button is let go
 let moveTimer = null;
 let snapped = null; // the window's size before it was snapped to half or a quarter of the screen
@@ -574,15 +585,16 @@ ipcMain.handle('move-start', (e) => {
     if (!win || win.isDestroyed()) return clearInterval(moveTimer);
     const p = screen.getCursorScreenPoint();
     // keep the size exactly (moving alone can creep the size on scaled displays)
-    win.setBounds({ x: p.x - ox, y: p.y - oy, width: b.width, height: b.height });
+    const r = { x: p.x - ox, y: p.y - oy, width: b.width, height: b.height };
+    win.setBounds(settings.snap ? snapSpot(r, p) : r);
   }, 10);
 });
-// letting go at the edge of the screen snaps like Windows: top = full screen, left / right = half,
+// with Snap to corners off, letting go at the edge of the screen snaps like Windows: top = full screen, left / right = half,
 // a corner = a quarter
 ipcMain.handle('move-end', (e) => {
   const was = !!moveTimer;
   clearInterval(moveTimer); moveTimer = null;
-  if (!was || !win || win.isDestroyed() || winOf(e) !== win) return; // widgets stay where they're let go
+  if (settings.snap || !was || !win || win.isDestroyed() || winOf(e) !== win) return; // widgets stay where they're let go
   const c = screen.getCursorScreenPoint();
   const d = screen.getDisplayNearestPoint(c);
   const B = d.bounds, A = d.workArea, E = 3, CORNER = 40;

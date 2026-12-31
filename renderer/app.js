@@ -34,6 +34,7 @@
   api.settings().then((s) => {
     if (s && Array.isArray(s.apps)) apps = s.apps;
     useLayout(s && s.layout);
+    if (s) snapOn = s.snap !== false;
     if (WIDGET) { useWidget(s && s.widget); show('stage'); return; }
     if (screen === 'edit') renderEdit();
     if (screen === 'stage') applyStage();
@@ -197,6 +198,7 @@
 
   // media picker: only apps playing something right now; all browsers count as one "Browser"
   const BROWSERS = ['chrome', 'edge', 'firefox', 'opera', 'brave'];
+  let snapOn = true;
   function renderPicker() {
     const panel = $('#media-panel');
     if (!startEl.classList.contains('panel-open')) return;
@@ -270,7 +272,10 @@
     act('Paste presets', async () => {
       let got = null;
       try {
-        const t = JSON.parse(await api.pasteText());
+        // forgiving: words around the presets, or the curly quotes some apps put in, don't matter
+        const raw = String(await api.pasteText()).replace(/[\u201c\u201d\u201e\u2033]/g, '"');
+        const from = raw.search(/[{[]/), to = Math.max(raw.lastIndexOf('}'), raw.lastIndexOf(']'));
+        const t = JSON.parse(raw.slice(from, to + 1));
         got = Array.isArray(t) ? t : t && Array.isArray(t.presets) ? t.presets : null;
       } catch { got = null; }
       if (!got || !got.length) return 'No presets to paste';
@@ -281,11 +286,26 @@
     });
     // widgets: the visual page in its own small windows (right-click one for its menu)
     if (api.widgetAdd) {
-      head('Widgets');
+      head('Window');
+      const sn = document.createElement('button');
+      sn.className = 'check' + (snapOn ? ' on' : '');
+      sn.setAttribute('role', 'checkbox');
+      sn.setAttribute('aria-checked', String(snapOn));
+      sn.innerHTML = '<span class="box"></span><span>Snap to corners</span>';
+      sn.addEventListener('click', async (e) => { e.stopPropagation(); snapOn = await api.setSnap(!snapOn); renderPicker(); });
+      panel.appendChild(sn);
       act('Add a widget', async () => { await api.widgetAdd(); return 'Added'; });
       act('Remove all widgets', async () => { const n = await api.widgetCount(); await api.widgetClear(); return n ? 'Removed' : 'No widgets to remove'; });
     }
+    // a small window: the list moves up (and scrolls if it has to) so all of it can be reached
+    panel.style.top = panel.style.maxHeight = '';
+    const r = panel.getBoundingClientRect();
+    if (r.bottom > window.innerHeight - 10) {
+      panel.style.top = (10 - Math.min(r.top - 10, r.bottom - window.innerHeight + 10)) + 'px';
+      panel.style.maxHeight = (window.innerHeight - 20) + 'px';
+    }
   }
+  window.addEventListener('resize', renderPicker); // it only draws while it's open
   let ytSigned = false;
   if (api.youtubeStatus) api.youtubeStatus().then((s) => { ytSigned = !!s; renderPicker(); }).catch(() => {});
 

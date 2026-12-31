@@ -37,7 +37,7 @@ Videos are muted and kept in sync with the song. Press **Change visual** to step
 - Four layout presets to switch between while it plays
 - Black & white and grain filters
 - Text turns black or white depending on the picture behind it
-- Works in a window or full screen; drag from anywhere to move it
+- Works in a window or full screen; drag from anywhere to move it. It snaps to the corners, edges and middle of the screen (Settings → Snap to corners)
 
 ## How to open it
 
