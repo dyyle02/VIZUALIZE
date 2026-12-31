@@ -1,5 +1,6 @@
 // Finds YouTube videos for a song (no API key) and puts them in STORM's order:
 //   1. official music video   2. official visual / visualizer
+//   then official lyric videos
 //   3. shows and sessions that aren't concerts (SNL, Vevo DSCVR, COLORS, Tiny Desk, set shoots...)
 //   4. long films from the artist's own channel
 
@@ -110,6 +111,10 @@ function songMatch(t, song) {
   // whole words only: the song "More" must not match "Anymore"
   const has = (w) => (' ' + t + ' ').includes(' ' + w + ' ');
   if (has(song)) return true;
+  // written together or apart ("POP/STARS" and "POPSTARS")
+  if (song.replace(/ /g, '').length >= 6 && t.replace(/ /g, '').includes(song.replace(/ /g, ''))) return true;
+  // a name of one or two words has to be there in full: "WATCH ME" isn't just any title with "watch" in it
+  if (song.split(' ').length < 3) return false;
   const words = song.split(' ').filter((w) => w.length > 2);
   if (!words.length) return false;
   return words.filter(has).length >= Math.ceil(words.length * 0.6);
@@ -128,6 +133,9 @@ const SHOW = /\b(snl|saturday night live|dscvr|vevo|colors|a colors show|tiny de
 // channels of the shows themselves
 const SHOW_CH = /^(saturday night live|snl|npr music|npr|colors|a colors show|colorsxstudios|dscvr|vevo dscvr|genius|the tonight show starring jimmy fallon|jimmy kimmel live|the late show with stephen colbert|late night with seth meyers|kexp|audiotree live|bbc radio 1|bbc music|mtv|mtv unplugged|la blogotheque|sofar sounds|open mic|lift)$/;
 
+// many videos in one, or videos about them: never the song's own video
+const COMPILATION = /\b(music videos|mvs|(all|every) (\w+ ){0,4}(videos?|songs?|mv|cinematics?)|evolution|ranking|ranked|tier list|best of|playlist|medley|mashup|megamix|explained|timeline|marathon|collection|part \d+)\b/;
+
 function judge(v, track, tier) {
   const t = norm(v.title);
   const ch = norm(v.channel);
@@ -135,6 +143,8 @@ function judge(v, track, tier) {
   const artist = norm(firstArtist(track.artist));
   const sm = songMatch(t, song);
   const am = artistMatch(t, ch, artist);
+  const many = t.match(COMPILATION);
+  if (many && !song.includes(many[0])) return null;
   const vevo = /vevo$/.test(ch.replace(/ /g, ''));
   const topic = / topic$/.test(ch);
   if (v.live || topic) return null;
@@ -173,6 +183,20 @@ function judge(v, track, tier) {
     if (v.seconds > 900) return null;
     return s;
   }
+  if (tier === 'lyric') {
+    // the official one only, from the artist or a verified channel (their label, or whoever made the song, like
+    // League of Legends for K/DA): fan channels are verified too, but they don't call theirs the official lyric video
+    if (!sm || !am || !/\blyrics?( music)? (video|visuali[sz]er)\b/.test(t)) return null;
+    const rest = t.replace(/\blyrics?\b/g, ' ').match(JUNK);
+    if (rest && !song.includes(rest[0])) return null;
+    const official = /official/.test(t);
+    if (!(ownCh || (v.verified && official))) return null;
+    if (v.seconds > 900 || (track.duration && v.seconds && Math.abs(v.seconds - track.duration) > 60)) return null;
+    let s = 3;
+    if (official) s += 2;
+    if (ownCh) s += 2;
+    return s;
+  }
   if (tier === 'visual') {
     if (!sm || !am || isJunk) return null;
     if (!/visuali[sz]er|official visual|\bvisual\b|visualiser/.test(t)) return null;
@@ -205,7 +229,9 @@ function judge(v, track, tier) {
     return am ? 2 : 1;
   }
   if (tier === 'film') {
-    if (!(ch.includes(artist) || ch.replace(/ /g, '').includes(artist.replace(/ /g, '')) || (vevo && am))) return null;
+    // the artist's own channel, not a fan's with the artist somewhere in its name
+    const own = chName.replace(/ /g, '') === artist.replace(/ /g, '') || (v.verified && (' ' + ch + ' ').includes(' ' + artist + ' ')) || (vevo && am);
+    if (!own) return null;
     if (isJunk) return null;
     if (v.seconds < 420) return null;
     if (CONCERT.test(t) || /full album|album stream|playlist|lyrics?|audio/.test(t)) return null;
@@ -216,11 +242,11 @@ function judge(v, track, tier) {
   return null;
 }
 
-// the order they play in: official music video, official visualizers, official sets (SNL, Tiny Desk...),
+// the order they play in: official music video, official visualizers, official lyric videos, official sets (SNL, Tiny Desk...),
 // then longer films the artist made. After those the album cover shows (nothing else gets in)
-const TIERS = ['video', 'visual', 'show', 'film'];
+const TIERS = ['video', 'visual', 'lyric', 'show', 'film'];
 // videos from these tiers are the song itself, so they play in time with it
-const SYNCED = { video: true, visual: true, show: true, film: false, any: true };
+const SYNCED = { video: true, visual: true, lyric: true, show: true, film: false, any: true };
 
 async function findVisuals(track) {
   const artist = firstArtist(track.artist);
@@ -228,6 +254,7 @@ async function findVisuals(track) {
   const searches = [
     ['video', `${artist} ${song} official music video`],
     ['visual', `${artist} ${song} official visualizer`],
+    ['lyric', `${artist} ${song} official lyric video`],
     ['show', `${artist} ${song} live performance show`],
     ['show', `${artist} ${song} session`],
     ['show', `${artist} ${song} tiny desk snl`],
@@ -255,7 +282,7 @@ async function findVisuals(track) {
       ordered.push(p);
     }
   }
-  if (!ordered.some((v) => v.tier === 'video' || v.tier === 'visual')) {
+  if (!ordered.some((v) => ['video', 'visual', 'lyric'].includes(v.tier))) {
     // nothing official: note what came closest, to see why
     const near = pool.filter((v) => songMatch(norm(v.title), norm(cleanSong(track.title)))).slice(0, 6);
     log('no official video; closest: ' + near.map((v) => '"' + v.title + '" by ' + v.channel + (v.verified ? ' (verified)' : '') + ' ' + v.seconds + 's').join(' | '));

@@ -22,9 +22,10 @@ For each song it looks for, in this order:
 
 1. The official music video
 2. Official visualizers
-3. Official live sets (SNL, Tiny Desk, COLORS and similar)
-4. Longer films the artist made
-5. The album cover
+3. Official lyric videos
+4. Official live sets (SNL, Tiny Desk, COLORS and similar)
+5. Longer films the artist made
+6. The album cover
 
 Videos are muted and kept in sync with the song. Press **Change visual** to step through them.
 
